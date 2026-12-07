@@ -1542,7 +1542,7 @@ def cmd_selftest(_args):
         ce = cloud_env(H)
         import tomllib
         c = tomllib.loads((Path(ce["HOME"]) / ".config/cplt/config.toml").read_text())
-        assert c["allow"]["localhost"] == [5555] and c["sandbox"]["pass_env"] == [S.PG_ENV], c
+        assert c["allow"]["localhost"] == [5555] and c["sandbox"]["pass_env"][-1:] == [S.PG_ENV], c  # after any user names
         assert ce[S.PG_ENV] == H["pg_url"] and "CPLT_CONFIG" not in ce
         shutil.rmtree(ce["HOME"])
         assert "user=bench" in pg_url(1, "x") and "user=postgres" not in pg_url(1, "x")

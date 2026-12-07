@@ -1,0 +1,8 @@
+# Qwen4 standard set, then the same for optiq on the same harness (plan.md here): cf and emm r1-r4, base, 5 runs. Same set and
+# timeouts as ../2026-10-11-newmodels. Run by qwen4-launcher after its tool-call probe parses. Wired: 48 GB.
+#
+# part kind     classes               variant runs rungs timeout-min expected-min profile
+local  base     create-file           base    5    1-4   280         140          qwen4-35b-a3b-4bit
+local  base     edit-multi-mechanical base    5    1-4   190         95           qwen4-35b-a3b-4bit
+local  base     create-file           base    5    1-4   280         140          qwen3.6-35b-a3b-optiq
+local  base     edit-multi-mechanical base    5    1-4   190         95           qwen3.6-35b-a3b-optiq

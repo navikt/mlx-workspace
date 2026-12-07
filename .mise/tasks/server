@@ -166,7 +166,25 @@ elif server_type == "mlx-vlm":
         "--max-tokens", max_tokens,
     ]
 else:
-    print(f"→ Starting mlx_lm.server")
+    # MLX_LM_BIN: an mlx_lm.server from another venv, for a model only an unreleased mlx-lm can
+    # load (Qwen4, reports/2026-12-07-qwen4). MLX_LM_VERSION pins it; a mismatch refuses to start.
+    lm_bin = os.path.expanduser(os.environ.get("MLX_LM_BIN", "mlx_lm.server").strip())
+    lm_want = os.environ.get("MLX_LM_VERSION", "").strip()
+    if lm_bin != "mlx_lm.server":
+        # A foreign venv is never served unpinned: absolute path, pinned mlx-lm and mlx, no ifm swap.
+        mlx_want = os.environ.get("MLX_LM_MLX_VERSION", "").strip()
+        if not os.path.isabs(lm_bin) or not lm_want or not mlx_want:
+            sys.exit(f"\u2717 MLX_LM_BIN {lm_bin} needs an absolute path, MLX_LM_VERSION and MLX_LM_MLX_VERSION")
+        if os.environ.get("MLX_TOOL_PARSER", "").strip() == "ifm":
+            sys.exit("\u2717 MLX_TOOL_PARSER=ifm would serve from this Python, not MLX_LM_BIN")
+        got = subprocess.run([os.path.join(os.path.dirname(lm_bin), "python"), "-c",
+                              "import importlib.metadata as m; print(m.version('mlx-lm'), m.version('mlx'))"],
+                             capture_output=True, text=True).stdout.split()
+        if got != [lm_want, mlx_want]:
+            sys.exit(f"\u2717 want mlx-lm {lm_want} / mlx {mlx_want}, but {lm_bin} has {' / '.join(got) or '(not found)'}")
+    elif lm_want:
+        sys.exit("\u2717 MLX_LM_VERSION is only for a foreign MLX_LM_BIN")
+    print(f"→ Starting mlx_lm.server" + (f" ({lm_bin}, mlx-lm {lm_want})" if lm_want else ""))
     print(f"  model:       {model}")
     print(f"  max-tokens:  {max_tokens}")
     print(f"  temp:        {temp}")
@@ -187,7 +205,7 @@ else:
         print(f"  chat-template-args: {chat_template_args}")
     print()
     cmd = [
-        "mlx_lm.server",
+        lm_bin,
         "--model", model,
         "--port", port,
         "--max-tokens", max_tokens,
