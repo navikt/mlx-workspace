@@ -68,3 +68,11 @@ Weights: `mlx-community/Qwen4-35B-A3B-4bit` @ `8f55c0174eea7d6ee46ccaefdc1b59b21
   0.6–0.8 s each.
 - Not yet measured: frontier cf/fm r1–r4, long context, multi-turn work. A smoke test is not a quality result.
 The server was stopped after the test.
+
+### Bench armed (2026-12-07 11:09)
+- #303 merged as `25230ff` after two Fable rounds (round 1: changes needed; round 2: approve on the exact head).
+  Residuals are in #304.
+- Launcher pid 1866, log `.bench-logs/qwen4.log`. It waits for the wired limit of 48 GB (`mise run vram-set 48`,
+  needs sudo, owner) and 5 min of free GPU. Then: probe, Qwen4 cf+emm, optiq cf+emm. About 8 h.
+- After the run: apply plan rule 1–3 and write the report. If the rule says opt-in, prepare the nav-pilot PR
+  (step 2, `navikt/copilot`, held for the owner).
