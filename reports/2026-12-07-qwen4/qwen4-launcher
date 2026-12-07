@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# qwen4: tool-call probe, then the new-candidate standard set, for Qwen4 35B A3B 4bit (plan.md here).
+# qwen4: tool-call probe, then the new-candidate standard set, for Qwen4 35B A3B 4bit, then optiq base on the same harness (plan.md here).
 # Server: profile MLX_LM_BIN, mlx-lm at ml-explore/mlx-lm#2140 head 7b35ab5.
 # NOT ARMED by the repo. Needs this PR on main. Arm it:
 #   cp reports/2026-12-07-qwen4/qwen4-launcher ~/tmp/ && nohup bash ~/tmp/qwen4-launcher >/dev/null 2>&1 &
 # Logs to .bench-logs/qwen4.log. Follows BENCHMARKING.md, "Waiting launchers":
-#   - waits for cf-r3c.done, or for no cf-r3c launcher alive (order only); then 5 min of free GPU:
+#   - waits for 5 min of free GPU:
 #     no queue lock, no benchmark, night-run or model-server process, nothing on :8080, AC, 48 GB
 #     wired, 1-min load below 6;
 #   - one instance (qwen4.pid), never twice (qwen4.done, checked at start and after the wait);
@@ -21,19 +21,13 @@ L="$MAIN/.b""ench-logs"
 N=qwen4
 exec >> "$L/$N.log" 2>&1
 R=reports/2026-12-07-qwen4 QF=reports/2026-12-07-qwen4/qwen4.queue
-AFTER="$L/cf-r3c.done"
-MODELS="qwen4-35b-a3b-4bit"
+MODELS="qwen4-35b-a3b-4bit qwen3.6-35b-a3b-optiq"   # optiq rerun: same harness generation
 DONE="$L/$N.done" PIDF="$L/$N.pid"
 BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|mlx_lm[._]server|llama-server|ollama serve"
 GIVE_UP=$(( $(date +%s) + 259200 ))
 JDK="$HOME/.local/share/mise/installs/java/21"
 say() { echo "[$(date '+%F %T')] $N: $*"; }
 blocker() {
-  if [ ! -e "$AFTER" ]; then   # cf-r3c launcher alive and not done: let it go first
-    local g; g=$(cat "$L/cf-r3c.pid" 2>/dev/null)
-    { [ -n "$g" ] && kill -0 "$g" 2>/dev/null; } && { echo "cf-r3c launcher $g alive, no $AFTER"; return; }
-    pgrep -f "cf-r3c" | grep -vqE "^($$|$PPID)$" && { echo "cf-r3c process alive, no $AFTER"; return; }
-  fi
   [ -d "$L/.queue.lock" ] && { echo "queue lock held by pid $(cat "$L/.queue.lock/pid" 2>/dev/null)"; return; }
   local p; p=$(pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) ")
   [ -n "$p" ] && { echo "running: $(echo "$p" | head -1 | cut -c1-100)"; return; }
@@ -46,8 +40,9 @@ blocker() {
 op=$(cat "$PIDF" 2>/dev/null)
 [ -n "$op" ] && [ "$op" != $$ ] && kill -0 "$op" 2>/dev/null && { say "pid $$: pid $op already waits; exiting"; exit 0; }
 echo $$ > "$PIDF"
+.mise/tasks/qwen4-venv --self-check || { say "Qwen4 venv wrong; not waiting"; rm -f "$PIDF"; exit 1; }
 trap 'rm -f "$PIDF"' EXIT   # a kill, a give-up or a failed check leaves no done marker
-say "pid $$: runs $QF after $AFTER (or no cf-r3c launcher) and 5 min of free GPU"
+say "pid $$: runs $QF after 5 min of free GPU"
 caffeinate -is -w $$ &
 stable=0 last=""
 while :; do
@@ -61,6 +56,14 @@ done
 git switch -q main && git pull -q --ff-only origin main || { say "git pull failed; not running"; exit 1; }
 [ -f "$QF" ] || { say "no $QF in the checkout (PR not merged?); not running"; exit 1; }
 for m in $MODELS; do [ -f "profiles/$m.toml" ] || { say "no profiles/$m.toml; not running"; exit 1; }; done
+.mise/tasks/qwen4-venv --self-check || { say "Qwen4 venv wrong; not running"; exit 1; }
+# The bench reads refs/main, and an online mlx_lm.server moves it (optiq went to a newer template on
+# 2026-12-07 that way). Pin both, and keep the hub offline for the whole run.
+for pin in Qwen4-35B-A3B-4bit=8f55c0174eea7d6ee46ccaefdc1b59b219800209 Qwen3.6-35B-A3B-OptiQ-4bit=70a3aa32c7feef511182bf16aa332f37e8d82014; do
+  REF="$HOME/.cache/huggingface/hub/models--mlx-community--${pin%%=*}/refs/main"
+  [ "$(cat "$REF" 2>/dev/null)" = "${pin#*=}" ] || { say "${pin%%=*} at $(cat "$REF" 2>/dev/null), want ${pin#*=}; not running"; exit 1; }
+done
+export HF_HUB_OFFLINE=1
 [ -x "$JDK/bin/java" ] || { say "no JDK 21 at $JDK; not running"; exit 1; }
 compgen -G "bench/frontier/validated-*.json" >/dev/null || { say "no bench/frontier/validated-*.json; not running"; exit 1; }
 unstray() { local m s; for m in $MODELS; do [ -e "workspaces/$m/src" ] || continue; s="$L/$N-stray-src-$(date +%H%M%S)-$m"; mv "workspaces/$m/src" "$s" && say "$1: moved stray workspaces/$m/src to $s"; done; }

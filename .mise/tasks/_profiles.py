@@ -57,7 +57,8 @@ OPTIONAL_DEFAULTS = {
     "MLX_PREFILL_STEP_SIZE":      "",       # lower = smaller prefill activation spike (OOM control)
     # mlx-lm from another venv (reports/2026-12-07-qwen4): binary and required version
     "MLX_LM_BIN":                 "mlx_lm.server",
-    "MLX_LM_VERSION":             "",       # required version; server refuses another one
+    "MLX_LM_VERSION":             "",       # required mlx-lm version with a foreign MLX_LM_BIN
+    "MLX_LM_MLX_VERSION":         "",       # required mlx version with a foreign MLX_LM_BIN
     # oMLX-only
     "MLX_OMLX_MEMORY_GUARD":      "",       # off | safe | balanced | aggressive
     "MLX_OMLX_MEMORY_GUARD_GB":   "",

@@ -216,6 +216,12 @@ def bench_cplt_config(dest: Path, src: Path | None = None, pg_port: int | None =
         text = re.sub(r"(?m)^pass_env\s*=.*\n", "", text)
         names = keep + [PG_ENV] * (PG_ENV not in keep)
         text = re.sub(r"(?m)^\[sandbox\][^\n]*\n", lambda m: m.group(0) + f"pass_env = {json.dumps(names)}\n", text, count=1)
+        try:
+            got = tomllib.loads(text).get("sandbox", {}).get("pass_env")
+        except tomllib.TOMLDecodeError:
+            got = None
+        if got != names:  # an unusual shape (multi-line array, dotted keys): refuse, never guess
+            raise SystemExit(f"\u2717 could not merge {PG_ENV} into sandbox.pass_env of a copy of {src}")
     text = re.sub(r"(?ms)^\[allow\][^\n]*\n.*?(?=^\[|\Z)", "", text)
     text += "\n[allow]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in allow.items())
     dest.write_text(text)
@@ -287,6 +293,13 @@ elif __name__ == "__main__":
         (d / "u.toml").write_text(f"[sandbox]\npass_env = {json.dumps(keep)}\n")
         out = tomllib.loads(bench_cplt_config(d / "b.toml", d / "u.toml", pg_port=5555).read_text())
         assert out["sandbox"]["pass_env"] == ["MISE_STATE_DIR", PG_ENV], out
+    for odd in ('[sandbox]\npass_env = [\n  "A",\n]\n', 'sandbox.pass_env = ["A"]\n'):
+        (d / "u.toml").write_text(odd)
+        try:
+            bench_cplt_config(d / "b.toml", d / "u.toml", pg_port=5555)
+            raise AssertionError(f"accepted {odd!r}")
+        except (SystemExit, tomllib.TOMLDecodeError):  # refused loudly either way
+            pass
     assert pg_grants("jdbc:postgresql://127.0.0.1:5555/postgres?user=postgres") == \
         ["--allow-localhost", "5555", "--pass-env", PG_ENV]
     assert pg_grants(None) == [] and pg_grants("jdbc:postgresql://db.example:5432/x") == []

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# mise description="Build the mlx-lm venv the Qwen4 profile serves from (ml-explore/mlx-lm#2140 head). --self-check: verify it, change nothing"
+# reports/2026-12-07-qwen4/plan.md. The profile pins MLX_LM_VERSION and MLX_LM_MLX_VERSION; the
+# server refuses anything else, so this recipe and those pins must move together.
+set -eu
+V="$HOME/.local/share/mlx-lm-pr2140"
+SHA=7b35ab57159442082a64f0a8282ea61b4940cd17
+WANT="0.32.3.dev27+g7b35ab571 0.32.5"
+have() { "$V/bin/python" -c "import importlib.metadata as m; print(m.version('mlx-lm'), m.version('mlx'))" 2>/dev/null; }
+if [ "${1:-}" = "--self-check" ]; then
+  [ "$(have)" = "$WANT" ] && [ -x "$V/bin/mlx_lm.server" ] && { echo "✓ $V: mlx-lm / mlx $WANT"; exit 0; }
+  echo "✗ $V has '$(have)', want '$WANT' (mise run qwen4-venv)"; exit 1
+fi
+[ -d "$V" ] || python3.12 -m venv "$V"
+"$V/bin/pip" -q install "git+https://github.com/ml-explore/mlx-lm@$SHA" "mlx==0.32.5"
+exec "$0" --self-check
