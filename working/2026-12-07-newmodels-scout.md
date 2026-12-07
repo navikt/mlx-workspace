@@ -11,6 +11,7 @@ Current default: qwen3.6-35b-a3b-optiq (see `manifest/models.json`).
 ## Log
 - 2026-12-07: research dispatched to agy (gemini-4-neon-medium, plan mode).
 - 2026-12-07: results in; repos and PR states verified; candidates below.
+- 2026-12-07: a colleague asked on Slack to bench Qwen4-35B-A3B on the lokale-modeller tasks. They report it is fast and accurate on an M4 Pro 48 GB, with weak Norwegian. Running it needs mlx-lm PR #2140 (open).
 
 ## Candidates
 Source: agy (gemini-4-neon-medium) research, 2026-12-07. Checked by the coordinator: every HF repo
