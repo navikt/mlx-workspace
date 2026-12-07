@@ -58,3 +58,13 @@ Shipping implication: to support Qwen4, nav-pilot must move off 0.31.3 to an unr
 the runtime for every local user, including the default optiq. The two safe options are (a) a per-model runtime
 pin, opt-in for Qwen4 only, or (b) waiting for an mlx-lm release that includes the alias. Both are `navikt/copilot`
 changes and need the owner's go. The manifest is a release, so it also needs a second model's review before merge.
+
+### Smoke test result (2026-12-07, M5 Max, idle machine, load ~4)
+Weights: `mlx-community/Qwen4-35B-A3B-4bit` @ `8f55c0174eea7d6ee46ccaefdc1b59b219800209`. Server: mlx-lm @ `7b35ab5`,
+`enable_thinking: false`, port 8090.
+- Loads and serves. No errors in the server log.
+- Chat: correct `is_prime`. Warm decode 53.2 tok/s (490 tokens in 9.2 s). The cold first call ran at 17.5 tok/s.
+- Tool-call probe: 5/5. Every call came back as `finish_reason: tool_calls` with `read_file {"path": "src/app.js"}`,
+  0.6–0.8 s each.
+- Not yet measured: frontier cf/fm r1–r4, long context, multi-turn work. A smoke test is not a quality result.
+The server was stopped after the test.
