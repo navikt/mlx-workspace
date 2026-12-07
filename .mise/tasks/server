@@ -166,7 +166,17 @@ elif server_type == "mlx-vlm":
         "--max-tokens", max_tokens,
     ]
 else:
-    print(f"→ Starting mlx_lm.server")
+    # MLX_LM_BIN: an mlx_lm.server from another venv, for a model only an unreleased mlx-lm can
+    # load (Qwen4, reports/2026-12-07-qwen4). MLX_LM_VERSION pins it; a mismatch refuses to start.
+    lm_bin = os.path.expanduser(os.environ.get("MLX_LM_BIN", "mlx_lm.server").strip())
+    lm_want = os.environ.get("MLX_LM_VERSION", "").strip()
+    if lm_want:
+        lm_got = subprocess.run([os.path.join(os.path.dirname(lm_bin) or ".", "python"), "-c",
+                                 "import importlib.metadata as m; print(m.version('mlx-lm'))"],
+                                capture_output=True, text=True).stdout.strip()
+        if lm_got != lm_want:
+            sys.exit(f"\u2717 MLX_LM_VERSION is {lm_want}, but {lm_bin} is mlx-lm {lm_got or '(not found)'}")
+    print(f"→ Starting mlx_lm.server" + (f" ({lm_bin}, mlx-lm {lm_want})" if lm_want else ""))
     print(f"  model:       {model}")
     print(f"  max-tokens:  {max_tokens}")
     print(f"  temp:        {temp}")
@@ -187,7 +197,7 @@ else:
         print(f"  chat-template-args: {chat_template_args}")
     print()
     cmd = [
-        "mlx_lm.server",
+        lm_bin,
         "--model", model,
         "--port", port,
         "--max-tokens", max_tokens,

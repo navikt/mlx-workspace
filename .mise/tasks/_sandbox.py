@@ -211,9 +211,11 @@ def bench_cplt_config(dest: Path, src: Path | None = None, pg_port: int | None =
         allow[key] = allow.get(key, []) + [g[i + 1] for i in range(0, len(g), 2) if g[i] == flag]
     if pg_port:  # pg_grants, as config: the cloud arm's cplt is started by nav-pilot
         allow["localhost"] = allow.get("localhost", []) + [pg_port]
-        if "pass_env" in tomllib.loads(text).get("sandbox", {}):
-            raise SystemExit(f"\u2717 {src} sets sandbox.pass_env; merging {PG_ENV} into it is not supported")
-        text = re.sub(r"(?m)^\[sandbox\][^\n]*\n", lambda m: m.group(0) + f'pass_env = ["{PG_ENV}"]\n', text, count=1)
+        # The user's own pass_env (e.g. MISE_STATE_DIR) is kept; PG_ENV is appended to it.
+        keep = tomllib.loads(text).get("sandbox", {}).get("pass_env", [])
+        text = re.sub(r"(?m)^pass_env\s*=.*\n", "", text)
+        names = keep + [PG_ENV] * (PG_ENV not in keep)
+        text = re.sub(r"(?m)^\[sandbox\][^\n]*\n", lambda m: m.group(0) + f"pass_env = {json.dumps(names)}\n", text, count=1)
     text = re.sub(r"(?ms)^\[allow\][^\n]*\n.*?(?=^\[|\Z)", "", text)
     text += "\n[allow]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in allow.items())
     dest.write_text(text)
@@ -280,6 +282,11 @@ elif __name__ == "__main__":
             assert str(Path.home() / ".gradle") in out["allow"]["write"], out
         out = tomllib.loads(bench_cplt_config(d / "b.toml", d / "u.toml", pg_port=5555).read_text())
         assert out["allow"]["localhost"] == [5555] and out["sandbox"]["pass_env"] == [PG_ENV], out
+    # A user pass_env (since 2026-11-04 the real config has MISE_STATE_DIR) is kept, PG_ENV added once.
+    for keep in (["MISE_STATE_DIR"], ["MISE_STATE_DIR", PG_ENV]):
+        (d / "u.toml").write_text(f"[sandbox]\npass_env = {json.dumps(keep)}\n")
+        out = tomllib.loads(bench_cplt_config(d / "b.toml", d / "u.toml", pg_port=5555).read_text())
+        assert out["sandbox"]["pass_env"] == ["MISE_STATE_DIR", PG_ENV], out
     assert pg_grants("jdbc:postgresql://127.0.0.1:5555/postgres?user=postgres") == \
         ["--allow-localhost", "5555", "--pass-env", PG_ENV]
     assert pg_grants(None) == [] and pg_grants("jdbc:postgresql://db.example:5432/x") == []
