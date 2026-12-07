@@ -36,3 +36,25 @@ Full agy output: kept in the session scratchpad only, not committed.
 2. Qwen4-35B-A3B and Inkling 2 Mini: the strongest on paper, but blocked on mlx-lm #2140 / #2086+#2115. Re-check when they merge.
 3. Nanbeige 33B dense: optional. Expect it to be slow, like the earlier dense 27B models.
 4. Drop Mellum2.1 Instruct.
+
+## Qwen4-35B-A3B: local test and provisional ship (2026-12-07)
+
+The owner asked for a local test today, and for provisional nav-pilot support this week if the test is good.
+
+Runtime facts (checked):
+- mlx-lm main already has the `qwen4_exp` architecture (text only; no MTP, no vision). No release has it:
+  v0.32.0–v0.32.2 lack the directory.
+- PR #2140 (head `7b35ab5`, +59 −2) only adds the alias `qwen4_moe` → `qwen4_exp`, FP8 block dequant, and a
+  mapping from `indexed_attention` to `full_attention`. Read in full: no I/O, network or eval. Not reviewed
+  upstream yet, and no CI has run on it.
+- The `mlx-community/Qwen4-35B-A3B-4bit` config has `model_type: qwen4_moe`, so main without the PR cannot load it.
+- nav-pilot pins one shared runtime for every model: mlx-lm 0.31.3 / mlx 0.32.0 from a hashed requirements.txt
+  (`navikt/copilot` `cli/nav-pilot/internal/local/runtime.go`).
+
+Local test: scratch venv with mlx-lm @ `7b35ab5` (0.32.3.dev27) and mlx 0.32.5; weights pinned to an
+mlx-community revision. Steps: chat, tool-call probe, then the frontier cf/fm r1–r4 if the owner says go.
+
+Shipping implication: to support Qwen4, nav-pilot must move off 0.31.3 to an unreleased git commit. That changes
+the runtime for every local user, including the default optiq. The two safe options are (a) a per-model runtime
+pin, opt-in for Qwen4 only, or (b) waiting for an mlx-lm release that includes the alias. Both are `navikt/copilot`
+changes and need the owner's go. The manifest is a release, so it also needs a second model's review before merge.
