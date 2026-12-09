@@ -46,3 +46,4 @@ workspaces/*/weather-cli/
 # Provisioned on launch by the suite, same as opencode.json. Tracked, it made
 # workspace-clear refuse for every profile that had one.
 workspaces/*/AGENTS.md
+bench/opencode-gh/
