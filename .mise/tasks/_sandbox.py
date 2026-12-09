@@ -118,10 +118,30 @@ def cplt_argv(workspace_dir: Path, repo_root: Path, server_port: str = "8080",
         # "Unexpected error: FileSystem.writeFile".
         "--allow-write", str(BENCH_CONFIG_HOME),
     ]
+    argv += prompt_isolation(workspace_dir)
     argv += toolchain_grants(repo_root)
     argv += pg_grants(os.environ.get(PG_ENV))
     argv += extra or []
     return argv
+
+
+def prompt_isolation(workspace_dir: Path) -> list[str]:
+    """Keep the model's prompt to the workspace's own AGENTS.md (issue #12) under opencode v2.
+
+    v2 loads every AGENTS.md and CLAUDE.md from the workspace up to $HOME, so ~/AGENTS.md
+    reached the bench prompt, and cplt's brief (CPLT_BRIEF.md) is added as an instruction.
+    Both are only narrowed here: the files above the workspace become unreadable."""
+    home, out = Path.home().resolve(), ["--no-brief"]
+    ws = workspace_dir.resolve()
+    if home not in ws.parents:
+        return out
+    for d in ws.parents:
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            if (d / name).exists():
+                out += ["--deny-path", str(d / name)]
+        if d == home:
+            break
+    return out
 
 
 # bench-frontier's harness-run Postgres (#277): the fixture tests reach a server the
@@ -375,6 +395,11 @@ elif __name__ == "__main__":
     here = Path(__file__).resolve().parent
     bad = {f.name: u for f in sorted(here.iterdir()) if f.is_file() and f.name != "_sandbox.py"
            and (u := unported_runs(f.read_text(errors="replace")))}
+    pi = prompt_isolation(Path.home() / "x" / "y")
+    assert pi[0] == "--no-brief" and all(Path(v).parent in (Path.home(), Path.home() / "x") for v in pi[2::2]), pi
+    if (Path.home() / "AGENTS.md").exists():
+        assert str(Path.home() / "AGENTS.md") in pi, pi
+    assert prompt_isolation(Path("/opt/elsewhere")) == ["--no-brief"]
     assert not bad, f"opencode run without --standalone (host service escapes cplt): {bad}"
     d = Path(tempfile.mkdtemp())
     for body in ("", "[sandbox]\nyes = true\n", "[sandbox]\nallow_localhost_any = false\n",
