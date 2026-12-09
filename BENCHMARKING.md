@@ -146,7 +146,8 @@ Issue #10.
 the wire the benchmark never chose. `bench_env()` points `XDG_CONFIG_HOME` at
 `bench/opencode-home/`; numbers measured before that are quarantined. Issue #12. opencode v2
 (2026-12-08) has no `--pure` and ignores file plugin paths; every session runs `run --standalone`,
-because the default background service runs outside cplt. `_sandbox.py` refuses a launch without it.
+because the default background service runs outside cplt. The `_sandbox.py` self-check, run in CI
+and in night-run-3's preflight, fails on a launch written without it.
 
 **Everything runs sandboxed under cplt.** Client launches go through `cplt_argv()` in `_sandbox.py`,
 so interactive and headless runs cannot drift apart. The sandbox confines the model to
@@ -168,7 +169,7 @@ The machine is part of the measurement, and these four are done by hand around a
   hour earlier; without the state log that looked like a model result, and was reported as one.
 - **Kill the client when a task times out.** `subprocess` kills `mise run`, not the process it
   launched, so the timeout path also runs `pkill -f "opencode run --standalone"` and
-  `pkill -f "cplt --agent opencode"`. Six orphans accumulated over one day of killed runs, each
+  `pkill -f "cplt --__cplt-env-fd [0-9]+ --agent opencode"`. Six orphans accumulated over one day of killed runs, each
   holding session state, and the machine ended up in swap.
 - **A failed model switch must abort.** Results are keyed by whatever profile is active, so a
   refused `model-use` merges into the previous model's file, which cost three tasks of a finished

@@ -596,7 +596,7 @@ def agent_local(H, prompt, cont, cap):
         timed_out = True
         out = (e.stdout or b"").decode("utf8", "replace") + (e.stderr or b"").decode("utf8", "replace")
         subprocess.run(["/usr/bin/pkill", "-f", "opencode run --standalone"], capture_output=True)
-        subprocess.run(["/usr/bin/pkill", "-f", "cplt --agent opencode"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "cplt --__cplt-env-fd [0-9]+ --agent opencode"], capture_output=True)
     finally:
         H["restore_git"]()
 
@@ -605,7 +605,8 @@ def agent_local(H, prompt, cont, cap):
         return int(m.group(1).replace(",", "")) if m and not timed_out else None
     m = re.search(r"log: (\S+\.jsonl)", out)
     reply = log_text_and_tools(ROOT / m.group(1))[0] if m and (ROOT / m.group(1)).exists() else ""
-    return {"out": out, "reply": reply, "timed_out": timed_out, "turns": grab(r"· (\d+) turns"),
+    return {"out": out, "reply": reply, "timed_out": timed_out, "exit": grab(r"exit (\d+) ·"),
+            "turns": grab(r"· (\d+) turns"),
             "tool_calls": grab(r"· (\d+) tool calls"), "tokens_in": grab(r"in ([\d,]+) ·"),
             "tokens_out": grab(r"out ([\d,]+) ·"), "cost_usd": 0.0, "loop": H["loop_check"](out)}
 
@@ -643,6 +644,16 @@ def agent_cloud(H, prompt, cont, cap, model):
             "cost_usd": cost, "cost_partial": timed_out, "loop": {},
             "dispatched": "Local dispatch: nav-pilot ends a turn" in text,
             "misscoped": project and Path(project).resolve() != H["ws"].resolve() and project}
+
+
+def client_failed(a):
+    """Why a local session is a harness failure rather than a model result, or None.
+    2026-12-09: cplt exited 1 in 5 s and 160 empty samples scored valid (#306)."""
+    if "exit" not in a or a["timed_out"]:
+        return None
+    if a["exit"] != 0:
+        return f"opencode-headless exited {a['exit']}"
+    return None if a["turns"] else "the session made no turns"
 
 
 def agent_fake(H, task, prompt, cont, cap, attempt):
@@ -720,11 +731,11 @@ def run_sample(H, cfg, task, var, run_i, cloud, failing_test):
         H["pg_url"] = pg_start(H)
     started = time.time()
     agg = {"turns": 0, "tool_calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0}
-    reply, loops, timed_out, dispatched, misscoped = "", [], False, False, None
+    reply, loops, timed_out, dispatched, misscoped, failed = "", [], False, False, None, None
     attempts = 0
 
     def call(prompt, cont):
-        nonlocal reply, timed_out, dispatched, misscoped
+        nonlocal reply, timed_out, dispatched, misscoped, failed
         saved = overlay_on(H["repo"]) if H.get("pg_url") else None
         try:
             if FAKE:
@@ -739,6 +750,7 @@ def run_sample(H, cfg, task, var, run_i, cloud, failing_test):
             overlay_off(H["repo"], saved)
         reply = a["reply"]
         timed_out = timed_out or a["timed_out"]
+        failed = failed or client_failed(a)
         for k in agg:
             agg[k] = None if agg[k] is None or a[k] is None else agg[k] + a[k]
         if a["loop"]:
@@ -764,7 +776,8 @@ def run_sample(H, cfg, task, var, run_i, cloud, failing_test):
         "looped_on": next((x["looped_on"] for x in loops if x.get("looped_on")), None),
         "files_changed": len(H["changed_files"]()),
         "verified": ok, "note": note, "build_tail": "" if ok else tail[-1500:],
-        "valid": not (dispatched or misscoped),
+        "valid": not (dispatched or misscoped or failed),
+        **({"invalid_reason": failed} if failed else {}),
         **({"invalid_reason": "cloud arm dispatched to a local worker"} if dispatched else {}),
         **({"invalid_reason": f"cplt scoped the session to {misscoped}, not the workspace"} if misscoped else {}),
     }
@@ -1520,6 +1533,11 @@ def cmd_selftest(_args):
         assert session_env({"ws": ws, "JDK": Path("/j"), "CFG": {"jdk": "/j"}})["JAVA_HOME"] == "/j"
         assert "JAVA_HOME" not in session_env({"ws": ws, "JDK": Path.home(), "CFG": {}})
         assert session_env({"ws": ws})["MISE_CEILING_PATHS"] == str(ws)
+        ok_a = {"exit": 0, "turns": 3, "timed_out": False}
+        assert client_failed(ok_a) is None and client_failed({"turns": 0, "timed_out": False}) is None
+        assert client_failed({**ok_a, "exit": 1}) == "opencode-headless exited 1"
+        assert client_failed({**ok_a, "exit": None}) and client_failed({**ok_a, "turns": 0})
+        assert client_failed({**ok_a, "turns": 0, "timed_out": True}) is None
         ipcs = "m 1 0x1 --rw------- u staff 0 10 10\nm 2 0x2 --rw------- u staff 1 11 11\n" \
                "m 3 0x3 --rw------- u staff 0 12 12\nm 4 0x4 --rw------- v staff 0 13 13\n"
         assert orphan_shm(ipcs, "u", lambda p: p == 12) == ["1"]

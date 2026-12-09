@@ -128,9 +128,11 @@ def cplt_argv(workspace_dir: Path, repo_root: Path, server_port: str = "8080",
 def prompt_isolation(workspace_dir: Path) -> list[str]:
     """Keep the model's prompt to the workspace's own AGENTS.md (issue #12) under opencode v2.
 
-    v2 loads every AGENTS.md and CLAUDE.md from the workspace up to $HOME, so ~/AGENTS.md
-    reached the bench prompt, and cplt's brief (CPLT_BRIEF.md) is added as an instruction.
-    Both are only narrowed here: the files above the workspace become unreadable."""
+    cplt adds its brief (CPLT_BRIEF.md) as an instruction: --no-brief drops it (measured:
+    system prompt 11,228 chars with the brief, 6,826 without). v2 also loads every AGENTS.md
+    and CLAUDE.md from the workspace up to $HOME; cplt already denies reading ~/AGENTS.md, so
+    --deny-path changes nothing measured today and is defence against a cplt that allows it.
+    Only narrows. The unsandboxed fallback (no cplt) gets none of this."""
     home, out = Path.home().resolve(), ["--no-brief"]
     ws = workspace_dir.resolve()
     if home not in ws.parents:
@@ -210,11 +212,16 @@ def warn_unsandboxed(stream) -> None:
 # the bench starts passes `run --standalone`, and unported_runs() in the self-check holds
 # every task in this directory to it.
 _RUN_RE = re.compile(r'"(?:--|opencode|--print-logs)",\s*"run"(?!,\s*"--standalone")')
+# The interactive launch (`opencode` task): cplt's "--" or "opencode" followed by anything but
+# --standalone. shortcut: string matching only; an argv built from variables is not seen,
+# so a new launcher must spell its argv out literally.
+_TUI_RE = re.compile(r'\("cplt", argv \+ \["--"(?!,\s*"--standalone")|\["opencode"\](?!\s*\+)|\["opencode",\s*(?!"run"|"--standalone"|"--version")"')
 
 
 def unported_runs(text: str) -> list[str]:
     """Launches of `opencode run` without --standalone, and any leftover v1 --pure."""
-    return [m.group(0) for m in _RUN_RE.finditer(text)] + re.findall(r'"--pure"', text)
+    return ([m.group(0) for m in _RUN_RE.finditer(text)] + [m.group(0) for m in _TUI_RE.finditer(text)]
+            + re.findall(r'"--pure"', text))
 
 
 def opencode_preflight(repo_root: Path) -> bool:
@@ -255,8 +262,7 @@ def opencode_preflight(repo_root: Path) -> bool:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = str(srv.server_address[1])
     # Under workspaces/ like a real run: cplt treats /tmp as writable, so a probe there proves less.
-    ws = repo_root / "workspaces" / "_opencode-preflight"
-    shutil.rmtree(ws, ignore_errors=True)
+    ws = repo_root / "workspaces" / f"_opencode-preflight-{os.getpid()}"
     ws.mkdir(parents=True)
     (ws / "opencode.json").write_text(json.dumps({
         "provider": {"stub": {"npm": "@ai-sdk/openai-compatible", "name": "stub",
@@ -392,6 +398,9 @@ elif __name__ == "__main__":
     import tempfile
     assert unported_runs('["opencode", "--pure", "run"]') and unported_runs('["--", "run", "--format"]')
     assert not unported_runs('["--", "run", "--standalone", "--format"] ["mise", "run", "x"]')
+    assert unported_runs('os.execvp("cplt", argv + ["--", *sys.argv[1:]])')
+    assert unported_runs('os.execvp("opencode", ["opencode", "--print-logs"] + sys.argv[1:])')
+    assert not unported_runs('os.execvp("cplt", argv + ["--", "--standalone", *a]) ["opencode", "--standalone"]')
     here = Path(__file__).resolve().parent
     bad = {f.name: u for f in sorted(here.iterdir()) if f.is_file() and f.name != "_sandbox.py"
            and (u := unported_runs(f.read_text(errors="replace")))}

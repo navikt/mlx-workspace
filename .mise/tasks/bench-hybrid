@@ -32,8 +32,8 @@ the dispatch fragment at launch. A bare `opencode` run has none of that: it eith
 bypasses the guard or cannot reach the local model at all, depending on whether a
 launch happens to be live. That is how a "hybrid" arm measured the cloud.
 
-Not `--pure`: it turns off every opencode plugin, and nav-pilot's dispatch gate
-(navikt/copilot #999) is one. The developer's own opencode config is kept out by
+Plugins stay on (opencode v1 had `--pure` to turn them off; v2 has no such flag), because
+nav-pilot's dispatch gate (navikt/copilot #999) is one. The developer's own opencode config is kept out by
 XDG_CONFIG_HOME instead: a directory of this run's own, which opencode, cplt and
 nav-pilot all read (nav-pilot's Nav context since navikt/copilot #1001). Their
 plugins, instructions and MCP servers never reach a sample, and a run checks that
@@ -1357,6 +1357,8 @@ def check_gate():
     assert g["orchestrator_files"] == ["src/A.kt"], g
     assert g["worker_files"] == ["src/E.kt", "src/F.kt", "src/NewTest.kt"], g
     assert g["checked_after_dispatch"] is True, g
+    v2 = gate_events("\n".join([t("shell", "error", deny, command="for f in a; do sed -i s/x/y/ $f; done")]), "/r")
+    assert v2["deny_scripted"] == 1, v2  # opencode v2 calls the bash tool shell
     quiet = gate_events(t("edit", filePath="/r/src/A.kt"), "/r")
     assert not any(quiet[k] for k in ("deny_files", "deny_scripted", "deny_create", "dispatched_after_deny")), quiet
     # The run's opencode config is its own, never the developer's.

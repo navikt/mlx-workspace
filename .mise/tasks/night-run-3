@@ -200,6 +200,8 @@ EOF
     # a stub model that asks for one shell call. A cplt update made opencode exit 1 silently
     # (gh guard, 2026-12-08) and the 2026-12-09 run scored 160 empty samples; opencode v2
     # (2026-12-08) dropped --pure. Starting is not enough: the shell call has to complete.
+    python3 "$ROOT/.mise/tasks/_sandbox.py" > /dev/null && ok client "every opencode launch passes --standalone" \
+      || no client "_sandbox self-check failed: run python3 .mise/tasks/_sandbox.py"
     python3 "$ROOT/.mise/tasks/_sandbox.py" opencode && ok client "opencode v2 runs a shell call in cplt" \
       || no client "opencode does not run a tool call in cplt: see above"
   fi
