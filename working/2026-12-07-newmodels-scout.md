@@ -76,3 +76,13 @@ The server was stopped after the test.
   needs sudo, owner) and 5 min of free GPU. Then: probe, Qwen4 cf+emm, optiq cf+emm. About 8 h.
 - After the run: apply plan rule 1–3 and write the report. If the rule says opt-in, prepare the nav-pilot PR
   (step 2, `navikt/copilot`, held for the owner).
+
+### 2026-12-09: run invalid; two client breakages
+- The run at 19:57–20:44 is invalid: 160/160 samples ended in about 5 s with 0 tool calls. cplt 2026.12.08's gh guard
+  refused to start (gh config dir writable through the bench XDG_CONFIG_HOME). Fixed in #305; quarantined;
+  follow-ups in #306.
+- The second breakage, found by a real smoke session after #305: on 2026-12-08 Homebrew replaced opencode 1.19.6 with
+  opencode-v2 2.4.6. `--pure` is gone, and sessions default to a host background service that cplt flags
+  as a sandbox escape (`--standalone` avoids it). The owner chose to port the harness to v2 (2026-12-09).
+  The port is being done on branch `fix/opencode-v2`. Results after the port are not comparable with v1 history; the
+  Qwen4/optiq pair stays comparable because both run on v2.
