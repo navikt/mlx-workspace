@@ -125,6 +125,10 @@ for m in $MODELS; do
     if [ "$rc" -ne 0 ] || tail -n 40 "$L/$N.log" | grep -qE '^[0-9:]+ +(FAIL|SKIP)'; then
       say "pass $i failed; stopping, no done marker"; exit 1
     fi
+    # A pass where no sample made a tool call measured the harness, not the model (2026-12-09).
+    j=$(ls -t bench/frontier-"$m"-base-*.json 2>/dev/null | head -1)
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["samples"]; sys.exit(0 if any(str(x.get("tool_calls")) not in ("0","None") for x in s) else 1)' "$j" \
+      || { say "pass $i: no sample in $j made a tool call; harness fault, stopping, no done marker"; exit 1; }
     sleep 60   # cf-r34 pass 3 hit its gradle preflight 0 s after pass 2 ended
   done < <(grep -v '^#' "$QF" | awk -v m="$m" '$NF == m')
 done

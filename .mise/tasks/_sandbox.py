@@ -30,9 +30,17 @@ from pathlib import Path
 BENCH_CONFIG_HOME = Path(__file__).resolve().parents[2] / "bench" / "opencode-home"
 
 
+# gh's config dir for a bench session: never created, outside every write grant. With
+# XDG_CONFIG_HOME at BENCH_CONFIG_HOME (writable), gh's dir would be writable inside the
+# sandbox, and cplt 2026.12.08's gh guard then refuses to start, silently under --quiet:
+# every sample of the 2026-12-09 Qwen4 run ended in 5 s with 0 tool calls. Not the real
+# ~/.config/gh: that would hand the model the user's GitHub token.
+BENCH_GH_CONFIG_DIR = BENCH_CONFIG_HOME.parent / "opencode-gh"
+
+
 def bench_env(env: dict) -> dict:
     """Return env with opencode's config home pointed at the benchmark copy."""
-    return {**env, "XDG_CONFIG_HOME": str(BENCH_CONFIG_HOME)}
+    return {**env, "XDG_CONFIG_HOME": str(BENCH_CONFIG_HOME), "GH_CONFIG_DIR": str(BENCH_GH_CONFIG_DIR)}
 
 
 def own_home(prefix: str, copies=(".local/share/opencode/auth.json",)) -> tuple[Path, dict]:
@@ -303,4 +311,7 @@ elif __name__ == "__main__":
     assert pg_grants("jdbc:postgresql://127.0.0.1:5555/postgres?user=postgres") == \
         ["--allow-localhost", "5555", "--pass-env", PG_ENV]
     assert pg_grants(None) == [] and pg_grants("jdbc:postgresql://db.example:5432/x") == []
+    e = bench_env({"GH_CONFIG_DIR": str(Path.home() / ".config/gh")})
+    assert e["GH_CONFIG_DIR"] == str(BENCH_GH_CONFIG_DIR) and not BENCH_GH_CONFIG_DIR.exists(), e
+    assert BENCH_CONFIG_HOME not in BENCH_GH_CONFIG_DIR.parents, BENCH_GH_CONFIG_DIR
     print("\u2713 _sandbox self-check passed")
