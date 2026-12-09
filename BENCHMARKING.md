@@ -141,10 +141,13 @@ own rules 6 and 7 did this and cost two models and most of a day, so describe re
 words and never write the tags. The warning lives here because `AGENTS.md` is itself a prompt.
 Issue #10.
 
-**The client brings its own prompt, so it runs `--pure` with its own config home.** opencode reads
+**The client brings its own prompt, so it runs with its own config home.** opencode reads
 `~/.config/opencode`, which carried an exported AGENTS.md and 38 global skills, 32,754 characters on
 the wire the benchmark never chose. `bench_env()` points `XDG_CONFIG_HOME` at
-`bench/opencode-home/`; numbers measured before that are quarantined. Issue #12.
+`bench/opencode-home/`; numbers measured before that are quarantined. Issue #12. opencode v2
+(2026-12-08) has no `--pure` and ignores file plugin paths; every session runs `run --standalone`,
+because the default background service runs outside cplt. The `_sandbox.py` self-check, run in CI
+and in night-run-3's preflight, fails on a launch written without it.
 
 **Everything runs sandboxed under cplt.** Client launches go through `cplt_argv()` in `_sandbox.py`,
 so interactive and headless runs cannot drift apart. The sandbox confines the model to
@@ -165,8 +168,8 @@ The machine is part of the measurement, and these four are done by hand around a
   Swap at 15 of 16 GB with six orphaned clients once made three tasks twelve times slower than an
   hour earlier; without the state log that looked like a model result, and was reported as one.
 - **Kill the client when a task times out.** `subprocess` kills `mise run`, not the process it
-  launched, so the timeout path also runs `pkill -f "opencode --pure"` and
-  `pkill -f "cplt --agent opencode"`. Six orphans accumulated over one day of killed runs, each
+  launched, so the timeout path also runs `pkill -f "opencode run --standalone"` and
+  `pkill -f "cplt --__cplt-env-fd [0-9]+ --agent opencode"`. Six orphans accumulated over one day of killed runs, each
   holding session state, and the machine ended up in swap.
 - **A failed model switch must abort.** Results are keyed by whatever profile is active, so a
   refused `model-use` merges into the previous model's file, which cost three tasks of a finished

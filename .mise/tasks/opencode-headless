@@ -67,9 +67,9 @@ prefix = S.cplt_argv(workspace_dir, workspace, server_port, extra=["--yes", "--q
 if prefix is None:
     S.warn_unsandboxed(sys.stderr)
     prefix = []
-    cmd = ["opencode", "--pure", "run", "--format", "json", *args]
+    cmd = ["opencode", "run", "--standalone", "--format", "json", *args]
 else:
-    cmd = prefix + ["--", "--pure", "run", "--format", "json", *args]
+    cmd = prefix + ["--", "run", "--standalone", "--format", "json", *args]
 
 print(f"→ {key} · {workspace_dir.relative_to(workspace)}/")
 started = time.time()

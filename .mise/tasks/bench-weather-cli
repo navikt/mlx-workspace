@@ -104,8 +104,8 @@ def turn(label, args):
         # the model. The ops suite has had this pkill since the day six orphans
         # put the machine into swap; this suite reimplemented the runner without
         # it.
-        subprocess.run(["/usr/bin/pkill", "-f", "opencode --pure"], capture_output=True)
-        subprocess.run(["/usr/bin/pkill", "-f", "cplt --agent opencode"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "opencode run --standalone"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "cplt --__cplt-env-fd [0-9]+ --agent opencode"], capture_output=True)
         time.sleep(2)
     elapsed = time.time() - started
 

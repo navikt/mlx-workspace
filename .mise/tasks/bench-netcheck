@@ -339,7 +339,7 @@ def l3_sessions(kinds):
                      "-p", prompt], "copilot-cplt-proxy"))
     if kinds & {"hybrid", "frontier-cloud"}:
         out.append((f"L3b nav-pilot+cplt+opencode {cloud}", "hybrid frontier-cloud",
-                    [NP, "--client", "opencode", "--model", cloud, "--", "--pure", "--print-logs", "run", "--format", "json",
+                    [NP, "--client", "opencode", "--model", cloud, "--", "--print-logs", "run", "--standalone", "--format", "json",
                      prompt],
                     "opencode-in-cplt"))
     return out
