@@ -595,7 +595,7 @@ def agent_local(H, prompt, cont, cap):
     except subprocess.TimeoutExpired as e:
         timed_out = True
         out = (e.stdout or b"").decode("utf8", "replace") + (e.stderr or b"").decode("utf8", "replace")
-        subprocess.run(["/usr/bin/pkill", "-f", "opencode --pure"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "opencode run --standalone"], capture_output=True)
         subprocess.run(["/usr/bin/pkill", "-f", "cplt --agent opencode"], capture_output=True)
     finally:
         H["restore_git"]()
@@ -613,7 +613,7 @@ def agent_local(H, prompt, cont, cap):
 def agent_cloud(H, prompt, cont, cap, model):
     """One cloud-only session through nav-pilot, as bench-hybrid's control arm runs it."""
     log = ROOT / ".bench-logs" / f"frontier-cloud-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-    argv = [NAV_PILOT, "--client", "opencode", "--model", model, "--", "--pure", "run",
+    argv = [NAV_PILOT, "--client", "opencode", "--model", model, "--", "run", "--standalone",
             *(["--continue"] if cont else []), "--format", "json", prompt]
     log.parent.mkdir(exist_ok=True)
     H["hide_git"]()
@@ -1089,7 +1089,10 @@ def cmd_run(args):
                 "profile_params": None if args.cloud or FAKE else P.params_for(key),
                 "tasks_file": str(Path(args.tasks).name), "tasks_sha": sha,
                 "harness_sha": harness_sha(Path(args.tasks)), "started": stamp,
-                "nav_pilot": NAV_PILOT if args.cloud else None}
+                "nav_pilot": NAV_PILOT if args.cloud else None,
+                # v1 and v2 send different system prompts and tools; never pool across them.
+                "opencode": None if FAKE else subprocess.run(["opencode", "--version"], capture_output=True,
+                                                             text=True, timeout=60).stdout.strip()}
         doc_out = {"meta": meta, "samples": []}
         ledger = Path(args.cost_ledger) if args.cost_ledger else None
         spent = json.loads(ledger.read_text())["spent_usd"] if ledger and ledger.exists() else 0.0

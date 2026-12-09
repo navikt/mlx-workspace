@@ -478,7 +478,7 @@ def hybrid_session(model, repo, prompt, log):
         raise RuntimeError(f"nav-pilot install: {(r.stdout + r.stderr)[-300:]}")
     srv_log = ROOT / ".bench-logs" / "server-restart.log"
     off = srv_log.stat().st_size if srv_log.exists() else 0
-    argv = [args.np, "--client", "opencode", "--model", args.cloud_model, "--", "run", "--format", "json", prompt]
+    argv = [args.np, "--client", "opencode", "--model", args.cloud_model, "--", "run", "--standalone", "--format", "json", prompt]
     before = spent()
     with log.open("w") as fh:
         p = subprocess.Popen(argv, cwd=repo, stdout=fh, stderr=subprocess.STDOUT, env=env, start_new_session=True)
@@ -592,7 +592,7 @@ def run_one(model, task):
         if start == 2:
             log = log.with_suffix(".retry.jsonl")   # keep the first attempt's log
         with log.open("w") as fh:
-            p = subprocess.Popen(argv + ["--", "--pure", "--print-logs", "run", "--format", "json", prompt], cwd=repo,
+            p = subprocess.Popen(argv + ["--", "--print-logs", "run", "--standalone", "--format", "json", prompt], cwd=repo,
                                  stdout=fh, stderr=subprocess.STDOUT, env=env, start_new_session=True)
             rc = "killed"
             try:

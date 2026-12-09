@@ -185,6 +185,90 @@ def warn_unsandboxed(stream) -> None:
     print("   Install it with: brew install cplt", file=stream)
 
 
+# opencode v2 (Homebrew opencode-v2, 2026-12-08) dropped --pure and runs sessions in a host
+# background service unless told otherwise; that service lives outside cplt. Every session
+# the bench starts passes `run --standalone`, and unported_runs() in the self-check holds
+# every task in this directory to it.
+_RUN_RE = re.compile(r'"(?:--|opencode|--print-logs)",\s*"run"(?!,\s*"--standalone")')
+
+
+def unported_runs(text: str) -> list[str]:
+    """Launches of `opencode run` without --standalone, and any leftover v1 --pure."""
+    return [m.group(0) for m in _RUN_RE.finditer(text)] + re.findall(r'"--pure"', text)
+
+
+def opencode_preflight(repo_root: Path) -> bool:
+    """Run one real `opencode run --standalone` session in cplt against a stub model that
+    answers with a shell tool call, the way opencode-headless launches it. True only when
+    opencode is v2 and the shell call completed inside the sandbox."""
+    import http.server
+    import threading
+    try:
+        ver = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"\u2717 opencode --version: {e}"); return False
+    m = re.search(r"v?(\d+)\.", ver)
+    if not m or int(m.group(1)) < 2:
+        print(f"\u2717 {ver.strip() or 'opencode ?'}: the bench needs v2 (run --standalone)"); return False
+
+    def sse(delta, finish=None):
+        return "data: " + json.dumps({"id": "p", "object": "chat.completion.chunk", "model": "stub",
+                                       "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}) + "\n\n"
+
+    class Stub(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+
+        def do_POST(self):
+            req = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+            names = {(t.get("function") or {}).get("name") for t in req.get("tools") or []}
+            done = any(m.get("role") == "tool" for m in req.get("messages") or [])
+            if "shell" in names and not done:
+                call = {"index": 0, "id": "c1", "type": "function", "function": {
+                    "name": "shell", "arguments": json.dumps({"command": "echo PREFLIGHT_OK", "description": "preflight"})}}
+                body = sse({"role": "assistant", "tool_calls": [call]}) + sse({}, "tool_calls")
+            else:
+                body = sse({"role": "assistant", "content": "done"}) + sse({}, "stop")
+            self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
+            self.wfile.write((body + "data: [DONE]\n\n").encode())
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = str(srv.server_address[1])
+    # Under workspaces/ like a real run: cplt treats /tmp as writable, so a probe there proves less.
+    ws = repo_root / "workspaces" / "_opencode-preflight"
+    shutil.rmtree(ws, ignore_errors=True)
+    ws.mkdir(parents=True)
+    (ws / "opencode.json").write_text(json.dumps({
+        "provider": {"stub": {"npm": "@ai-sdk/openai-compatible", "name": "stub",
+                              "options": {"baseURL": f"http://127.0.0.1:{port}/v1", "apiKey": "x"},
+                              "models": {"stub": {"limit": {"context": 32000, "output": 4000}}}}},
+        "model": "stub/stub", "small_model": "stub/stub"}))
+    try:
+        argv = cplt_argv(ws, repo_root, port, extra=["--yes", "--quiet"])
+        if argv is None:
+            print("\u2717 cplt not on PATH"); return False
+        r = subprocess.run(argv + ["--", "run", "--standalone", "--format", "json", "preflight"], cwd=ws,
+                           capture_output=True, text=True, timeout=180, env=bench_env(os.environ))
+    except subprocess.TimeoutExpired:
+        print("\u2717 opencode preflight session timed out after 3 min"); return False
+    finally:
+        srv.shutdown()
+        shutil.rmtree(ws, ignore_errors=True)
+    ok = any((e.get("part") or {}).get("tool") == "shell" and "PREFLIGHT_OK" in str(
+        ((e.get("part") or {}).get("state") or {}).get("output")) for e in _events(r.stdout))
+    if not ok:
+        print("\n".join((r.stdout + r.stderr).splitlines()[-8:]))
+    return ok
+
+
+def _events(text: str):
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except ValueError:
+            pass
+
+
 def bench_cplt_config(dest: Path, src: Path | None = None, pg_port: int | None = None) -> Path:
     """Write a benchmark-only cplt config to dest: the user's config plus
     sandbox.allow_localhost_any, for CPLT_CONFIG. Never touches the user's file.
@@ -282,8 +366,16 @@ if __name__ == "__main__" and sys.argv[1:2] == ["config"]:
     bench_cplt_config(Path(sys.argv[2]))
 elif __name__ == "__main__" and sys.argv[1:2] == ["gradle"]:
     sys.exit(0 if gradle_preflight(Path(sys.argv[2]), Path(__file__).resolve().parents[2]) else 1)
+elif __name__ == "__main__" and sys.argv[1:2] == ["opencode"]:
+    sys.exit(0 if opencode_preflight(Path(__file__).resolve().parents[2]) else 1)
 elif __name__ == "__main__":
     import tempfile
+    assert unported_runs('["opencode", "--pure", "run"]') and unported_runs('["--", "run", "--format"]')
+    assert not unported_runs('["--", "run", "--standalone", "--format"] ["mise", "run", "x"]')
+    here = Path(__file__).resolve().parent
+    bad = {f.name: u for f in sorted(here.iterdir()) if f.is_file() and f.name != "_sandbox.py"
+           and (u := unported_runs(f.read_text(errors="replace")))}
+    assert not bad, f"opencode run without --standalone (host service escapes cplt): {bad}"
     d = Path(tempfile.mkdtemp())
     for body in ("", "[sandbox]\nyes = true\n", "[sandbox]\nallow_localhost_any = false\n",
                  "[allow]\nread = []\n", "[sandbox]\nallow_localhost_any = true\n"):

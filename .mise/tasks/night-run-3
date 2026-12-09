@@ -196,19 +196,12 @@ sys.exit(0 if ok else 1)
 EOF
     done
     for c in opencode cplt; do command -v "$c" > /dev/null && ok client "$c" || no client "$c not on PATH"; done
-    # Start opencode inside cplt exactly as opencode-headless does. A cplt update made it exit 1
-    # silently (gh guard, 2026-12-08), and the 2026-12-09 run then scored 160 empty samples.
-    python3 - "$ROOT" <<'EOF' && ok client "opencode starts in cplt" || no client "opencode does not start in cplt: see above"
-import os, subprocess, sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1] + "/.mise/tasks")
-import _sandbox as S
-ws = Path(sys.argv[1]) / "workspaces"
-a = S.cplt_argv(ws, Path(sys.argv[1]), "8080", extra=["--yes", "--quiet"])
-r = subprocess.run(a + ["--", "--version"], cwd=ws, capture_output=True, text=True, timeout=60, env=S.bench_env(os.environ))
-if r.returncode or "opencode v" not in r.stdout + r.stderr:
-    print("\n".join((r.stdout + r.stderr).splitlines()[-6:])); sys.exit(1)
-EOF
+    # One real opencode session inside cplt, launched as opencode-headless launches it, against
+    # a stub model that asks for one shell call. A cplt update made opencode exit 1 silently
+    # (gh guard, 2026-12-08) and the 2026-12-09 run scored 160 empty samples; opencode v2
+    # (2026-12-08) dropped --pure. Starting is not enough: the shell call has to complete.
+    python3 "$ROOT/.mise/tasks/_sandbox.py" opencode && ok client "opencode v2 runs a shell call in cplt" \
+      || no client "opencode does not run a tool call in cplt: see above"
   fi
   if in_part cloud || in_part hybrid; then
     gh auth token > /dev/null 2>&1 && ok gh "token present" || no gh "no gh token for the cloud arm"

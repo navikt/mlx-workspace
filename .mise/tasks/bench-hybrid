@@ -395,7 +395,23 @@ def tool_parts(text):
         except ValueError:
             continue
         if part.get("tool"):
-            yield part
+            yield v1_part(part)
+
+
+# opencode v2 (2026-12-08) renamed bash to shell and task to subagent, and its edit and
+# write tools take `path`, its subagent tool `agent`. Map back to the v1 names this file
+# matches on, so a v2 stream is not silently read as zero dispatches and zero edits.
+V2_TOOLS = {"shell": "bash", "subagent": "task"}
+
+
+def v1_part(part):
+    st = part.get("state") or {}
+    inp = dict(st.get("input") or {})
+    if "path" in inp:
+        inp.setdefault("filePath", inp["path"])
+    if part["tool"] == "subagent" and "agent" in inp:
+        inp.setdefault("subagent_type", inp["agent"])
+    return {**part, "tool": V2_TOOLS.get(part["tool"], part["tool"]), "state": {**st, "input": inp}}
 
 
 GATE_MARK = "nav-pilot (local_dispatch"
@@ -1077,7 +1093,7 @@ def run_sample(arm, rung, task, n, snap, snap_ix, cap, cost_cap=None, spent=0.0)
     mem_before = memory()
     offset = log_offset()
     argv = [NAV_PILOT, "--client", "opencode", "--model", snap["cloud_model"],
-            "--", "run", "--format", "json", task["prompt"]]
+            "--", "run", "--standalone", "--format", "json", task["prompt"]]
     started = time.time()
     timed_out = False
     # start_new_session so a timeout kills this launch's whole tree by process
@@ -1458,6 +1474,10 @@ def self_check():
     assert rw[1]["cloud_edited"] == ["/ws/repo/src/main/Mapper.kt"], rw[1]
     assert rw[1]["files"] == ["src/main/B.kt", "src/main/Mapper.kt"], rw[1]
     assert rework(stream) == []
+    v2 = "\n".join([tool("subagent", status="completed", output="",
+                          input={"agent": WORKER_AGENT, "description": "d", "prompt": "Edit src/main/A.kt"}),
+                     tool("edit", input={"path": "/ws/repo/src/main/A.kt"})])
+    assert [d["verdict"] for d in rework(v2)] == ["fixed"], rework(v2)
     print("  ✓ rework verdicts: accepted, fixed, redone")
 
     assert numstat_lines("3\t1\ta.kt\n-\t-\tlogo.png\n0\t7\tb.kt\n") == 11
