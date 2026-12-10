@@ -1,0 +1,17 @@
+# Qwen4 capability classes (plan.md here): 12 cheap-ops passes (bench-models) on qwen4-35b-a3b-4bit,
+# the feed bench-capabilities reads for read-qa, edit-single, edit-multi-mechanical and create-file.
+# Run by qwen4-cap-launcher after its tool-call probe parses. Wired: 48 GB. Expected 12 x 25 = 300 min.
+#
+# part kind classes variant runs rungs timeout-min expected-min profile
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
+local  ops  -  -  -  -  45  25  qwen4-35b-a3b-4bit
