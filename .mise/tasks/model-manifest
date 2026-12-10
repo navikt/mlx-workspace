@@ -297,48 +297,61 @@ CLASS_WORDS = {
     "create-file": "creating files",
     "debug": "debugging",
 }
-MODE_WORDS = {"delegate": "handed over by the cloud agent", "local": "as the main agent"}
+MODE_WORDS = {"delegate": "hand-over", "local": "main agent"}
 
 
 def trusted_for(m: dict) -> str:
     owner = json.loads(CAPS.read_text()).get("owner_decisions", {}).get(m["model"], {})
-
-    def how(c, mode):  # an owner-decided delegate verdict was measured as the main agent
-        if mode == "delegate" and c in owner:
-            return "for hand-over by owner decision, measured as the main agent with one retry"
-        return MODE_WORDS[mode]
-    out = [f"{CLASS_WORDS[c].capitalize()}, {how(c, mode)} ({v[mode + '_k']}/{v[mode + '_n']} verified)"
+    out = [f"{CLASS_WORDS[c].capitalize()} ({MODE_WORDS[mode]}{'\\*' if mode == 'delegate' and c in owner else ''},"
+           f" {v[mode + '_k']}/{v[mode + '_n']})"
            for c, v in m.get("capabilities", {}).get("classes", {}).items()
            for mode in MODE_WORDS if v[mode] == "trusted"]
-    return "; ".join(out) or "Nothing yet: every task class stays on the cloud model"
+    return "<br>".join(out) or "Nothing yet"
+
+
+def evidence(m: dict) -> str:
+    ev = OFFERED[m["key"]]["evidence"]
+    return ", ".join(f"[{t}]({u})" for t, u in ev) if isinstance(ev, list) else f"[report]({ev})"
 
 
 def row(m: dict) -> str:
     p = m["params"]
     k = lambda v: f"{int(v) // 1024}k"
+    return " | ".join([
+        f"| [{m['name']}](https://huggingface.co/{m['model']})",
+        "**default**" if m["default"] else "opt-in",
+        f"{m['min_ram_gb']} GB",
+        f"{k(p['MLX_OPENCODE_CONTEXT'])} / {k(p['MLX_OPENCODE_OUTPUT'])}",
+        trusted_for(m),
+        evidence(m) + " |",
+    ])
+
+
+def detail(m: dict) -> str:
+    p = m["params"]
     tuning = [f"temp {p['MLX_NAV_PILOT_TEMPERATURE']}, top_p {p['MLX_NAV_PILOT_TOP_P']}"
               if "MLX_NAV_PILOT_TEMPERATURE" in p else "greedy"]
     if "MLX_PREFILL_STEP_SIZE" in p:
         tuning.append(f"prefill step {p['MLX_PREFILL_STEP_SIZE']}")
     tuning.append(f"prompt cache {p['MLX_CACHE_SIZE']} \u00d7 {int(p['MLX_CACHE_BYTES']) / 2**30:g} GiB")
-    ev = OFFERED[m["key"]]["evidence"]
-    return " | ".join([
-        f"| **{m['name']}**<br>[`{m['model']}`](https://huggingface.co/{m['model']})",
-        "default" if m["default"] else "opt-in",
-        f"{k(p['MLX_OPENCODE_CONTEXT'])} / {k(p['MLX_OPENCODE_OUTPUT'])}",
-        "; ".join(tuning),
-        f"{m['min_ram_gb']} GB / {m['wired_limit_gb']} GB",
-        f"`{m['min_nav_pilot']}`" if "min_nav_pilot" in m else "any",
-        trusted_for(m),
-        (", ".join(f"[{t}]({u})" for t, u in ev) if isinstance(ev, list) else f"[{Path(ev).name}]({ev})") + " |",
-    ])
+    need = f"; needs nav-pilot `{m['min_nav_pilot']}` or newer" if "min_nav_pilot" in m else ""
+    return (f"- **{m['name']}** (`{m['model']}`): {'; '.join(tuning)}; "
+            f"wired limit {m['wired_limit_gb']} GB{need}.")
 
 
 def readme(text: str) -> str:
     table = "\n".join([
-        "| Model | Status | Context / reply | Key tuning | RAM / wired limit | Min nav-pilot | Trusted for | Evidence |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Model | Status | RAM | Context / reply | Trusted for (verified) | Evidence |",
+        "|---|---|---|---|---|---|",
         *map(row, manifest["models"]),
+        "",
+        "Hand-over: the cloud agent hands the task to the local model. Main agent: the local model runs the"
+        " session itself. \\* Owner decision: measured as the main agent with one retry, allowed for hand-over."
+        " Task classes that are not listed stay on the cloud model.",
+        "",
+        "Settings per model:",
+        "",
+        *map(detail, manifest["models"]),
     ])
     if not TABLE.search(text):
         raise SystemExit("\u2717 README.md has no <!-- models:start --> / <!-- models:end --> markers")

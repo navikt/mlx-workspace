@@ -14,17 +14,32 @@ is generated from it by `mise run model-manifest`, so it changes only when a man
 the models.
 
 <!-- models:start -->
-| Model | Status | Context / reply | Key tuning | RAM / wired limit | Min nav-pilot | Trusted for | Evidence |
-|---|---|---|---|---|---|---|---|
-| **Qwen 3.6 35B A3B OptiQ 4bit**<br>[`mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`](https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit) | default | 64k / 16k | temp 0.6, top_p 0.95; prompt cache 3 × 12 GiB | 48 GB / 36 GB | any | Single-file edits, for hand-over by owner decision, measured as the main agent with one retry (48/48 verified); Creating files, for hand-over by owner decision, measured as the main agent with one retry (15/20 verified) | [#126](https://github.com/navikt/mlx-workspace/issues/126), [#237](https://github.com/navikt/mlx-workspace/pull/237) |
-| **Qwen 3.8 27B OptiQ 4bit (mixed 4/8-bit)**<br>[`mlx-community/Qwen3.8-27B-OptiQ-4bit`](https://huggingface.co/mlx-community/Qwen3.8-27B-OptiQ-4bit) | opt-in | 64k / 8k | temp 0.6, top_p 0.95; prompt cache 3 × 8 GiB | 48 GB / 36 GB | any | Answers about code, as the main agent (33/33 verified) | [qwen38-tuning.md#10-optiq-4bit-replaces-the-plain-4-bit](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md#10-optiq-4bit-replaces-the-plain-4-bit) |
-| **Qwen 3.8 27B 8bit (mlx-lm)**<br>[`mlx-community/Qwen3.8-27B-8bit`](https://huggingface.co/mlx-community/Qwen3.8-27B-8bit) | opt-in | 48k / 4k | temp 0.6, top_p 0.95; prefill step 512; prompt cache 2 × 3.25 GiB | 48 GB / 36 GB | `2026.09.24-110317-3596754` | Nothing yet: every task class stays on the cloud model | [qwen38-tuning.md](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md) |
-| **Qwen 3.6 35B A3B 8bit, 64 GB machines, 48 GB wired**<br>[`mlx-community/Qwen3.6-35B-A3B-8bit`](https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit) | opt-in | 64k / 16k | temp 0.6, top_p 0.95; prompt cache 3 × 6 GiB | 64 GB / 48 GB | any | Answers about code, as the main agent (96/96 verified); Single-file edits, as the main agent (124/128 verified) | [oq3a-results.md#215-gate-edit-single-on-the-8-bit-pooled-within-harness-7a11c4a406ce](reports/2026-10-12-open-questions/oq3a-results.md#215-gate-edit-single-on-the-8-bit-pooled-within-harness-7a11c4a406ce) |
+| Model | Status | RAM | Context / reply | Trusted for (verified) | Evidence |
+|---|---|---|---|---|---|
+| [Qwen 3.6 35B A3B OptiQ 4bit](https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit) | **default** | 48 GB | 64k / 16k | Single-file edits (hand-over\*, 48/48)<br>Creating files (hand-over\*, 15/20) | [#126](https://github.com/navikt/mlx-workspace/issues/126), [#237](https://github.com/navikt/mlx-workspace/pull/237) |
+| [Qwen 3.8 27B OptiQ 4bit (mixed 4/8-bit)](https://huggingface.co/mlx-community/Qwen3.8-27B-OptiQ-4bit) | opt-in | 48 GB | 64k / 8k | Answers about code (main agent, 33/33) | [report](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md#10-optiq-4bit-replaces-the-plain-4-bit) |
+| [Qwen 3.8 27B 8bit (mlx-lm)](https://huggingface.co/mlx-community/Qwen3.8-27B-8bit) | opt-in | 48 GB | 48k / 4k | Nothing yet | [report](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md) |
+| [Qwen 3.6 35B A3B 8bit, 64 GB machines, 48 GB wired](https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit) | opt-in | 64 GB | 64k / 16k | Answers about code (main agent, 96/96)<br>Single-file edits (main agent, 124/128) | [report](reports/2026-10-12-open-questions/oq3a-results.md#215-gate-edit-single-on-the-8-bit-pooled-within-harness-7a11c4a406ce) |
+
+Hand-over: the cloud agent hands the task to the local model. Main agent: the local model runs the session itself. \* Owner decision: measured as the main agent with one retry, allowed for hand-over. Task classes that are not listed stay on the cloud model.
+
+Settings per model:
+
+- **Qwen 3.6 35B A3B OptiQ 4bit** (`mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`): temp 0.6, top_p 0.95; prompt cache 3 × 12 GiB; wired limit 36 GB.
+- **Qwen 3.8 27B OptiQ 4bit (mixed 4/8-bit)** (`mlx-community/Qwen3.8-27B-OptiQ-4bit`): temp 0.6, top_p 0.95; prompt cache 3 × 8 GiB; wired limit 36 GB.
+- **Qwen 3.8 27B 8bit (mlx-lm)** (`mlx-community/Qwen3.8-27B-8bit`): temp 0.6, top_p 0.95; prefill step 512; prompt cache 2 × 3.25 GiB; wired limit 36 GB; needs nav-pilot `2026.09.24-110317-3596754` or newer.
+- **Qwen 3.6 35B A3B 8bit, 64 GB machines, 48 GB wired** (`mlx-community/Qwen3.6-35B-A3B-8bit`): temp 0.6, top_p 0.95; prompt cache 3 × 6 GiB; wired limit 48 GB.
 <!-- models:end -->
 
 Parked, not shipped: the oMLX MTP build of Qwen3.8-27B (refused at 36 GB wired, queued for 96 GB)
 and Qwen3.8-Flash-Next 125B (deferred to 128 GB machines), both in
 [hardware-tier-backlog.md](reports/2026-09-23-local-model-evaluation/hardware-tier-backlog.md).
+
+Being tested: Qwen4-35B-A3B. It matched the default on the quality frontier
+([report](reports/2026-12-07-qwen4/report.md)), and its capability classes are measured next
+([plan](reports/2026-12-10-qwen4-capabilities/plan.md)). It ships as an opt-in once one class is
+trusted. New candidates follow the
+[new-model protocol](BENCHMARKING.md#new-model-protocol).
 
 ## The decision
 
