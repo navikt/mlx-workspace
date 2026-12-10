@@ -20,6 +20,7 @@ the models.
 | [Qwen 3.8 27B OptiQ 4bit (mixed 4/8-bit)](https://huggingface.co/mlx-community/Qwen3.8-27B-OptiQ-4bit) | opt-in | 48 GB | 64k / 8k | Answers about code (main agent, 33/33) | [report](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md#10-optiq-4bit-replaces-the-plain-4-bit) |
 | [Qwen 3.8 27B 8bit (mlx-lm)](https://huggingface.co/mlx-community/Qwen3.8-27B-8bit) | opt-in | 48 GB | 48k / 4k | Nothing yet | [report](reports/2026-09-23-local-model-evaluation/qwen38-tuning.md) |
 | [Qwen 3.6 35B A3B 8bit, 64 GB machines, 48 GB wired](https://huggingface.co/mlx-community/Qwen3.6-35B-A3B-8bit) | opt-in | 64 GB | 64k / 16k | Answers about code (main agent, 96/96)<br>Single-file edits (main agent, 124/128) | [report](reports/2026-10-12-open-questions/oq3a-results.md#215-gate-edit-single-on-the-8-bit-pooled-within-harness-7a11c4a406ce) |
+| [Qwen4 35B A3B 4bit](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit) | opt-in, own runtime | 64 GB | 64k / 16k | Mechanical multi-file edits (main agent, 24/24)<br>Creating files (main agent, 35/36) | [report](reports/2026-12-07-qwen4/report.md) |
 
 Hand-over: the cloud agent hands the task to the local model. Main agent: the local model runs the session itself. \* Owner decision: measured as the main agent with one retry, allowed for hand-over. Task classes that are not listed stay on the cloud model.
 
@@ -29,6 +30,7 @@ Settings per model:
 - **Qwen 3.8 27B OptiQ 4bit (mixed 4/8-bit)** (`mlx-community/Qwen3.8-27B-OptiQ-4bit`): temp 0.6, top_p 0.95; prompt cache 3 × 8 GiB; wired limit 36 GB.
 - **Qwen 3.8 27B 8bit (mlx-lm)** (`mlx-community/Qwen3.8-27B-8bit`): temp 0.6, top_p 0.95; prefill step 512; prompt cache 2 × 3.25 GiB; wired limit 36 GB; needs nav-pilot `2026.09.24-110317-3596754` or newer.
 - **Qwen 3.6 35B A3B 8bit, 64 GB machines, 48 GB wired** (`mlx-community/Qwen3.6-35B-A3B-8bit`): temp 0.6, top_p 0.95; prompt cache 3 × 6 GiB; wired limit 48 GB.
+- **Qwen4 35B A3B 4bit** (`mlx-community/Qwen4-35B-A3B-4bit`): temp 0.6, top_p 0.95; prompt cache 3 × 12 GiB; wired limit 48 GB; needs nav-pilot `2026.12.10-113753-c85f961` or newer.
 <!-- models:end -->
 
 Parked, not shipped: the oMLX MTP build of Qwen3.8-27B (refused at 36 GB wired, queued for 96 GB)
