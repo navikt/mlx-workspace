@@ -121,9 +121,9 @@ OFFERED = {
         "revision": "8f55c0174eea7d6ee46ccaefdc1b59b219800209",
         "default": False,
         "runtime": "mlx-lm-7b35ab5",
-        "role": "Opt-in for 64 GB machines, the successor to the default, in its own environment",
+        "role": "Opt-in for 64 GB machines, level with the default on our quality frontier, in its own environment",
         "evidence": "reports/2026-12-07-qwen4/report.md",
-        "expect": "Opt-in for 64 GB machines, never the default. Qwen4, the successor to the default's model, 33 GB of weights. Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model.",
+        "expect": "Opt-in for 64 GB machines, never the default. Qwen4 35B A3B, 33 GB of weights, scored level with the default on our quality frontier (57 of 80 each). Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model.",
     },
 }
 
