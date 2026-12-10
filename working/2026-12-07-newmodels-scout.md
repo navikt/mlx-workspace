@@ -86,3 +86,19 @@ The server was stopped after the test.
   as a sandbox escape (`--standalone` avoids it). The owner chose to port the harness to v2 (2026-12-09).
   The port is being done on branch `fix/opencode-v2`. Results after the port are not comparable with v1 history; the
   Qwen4/optiq pair stays comparable because both run on v2.
+
+### 2026-12-10: run valid, verdict provisional opt-in
+Qwen4 and optiq are level at 57/80 (LB 0.644) each; 0 invalid samples. See reports/2026-12-07-qwen4/report.md.
+Owner, 2026-12-10: no more inference before tonight; analyse and plan only.
+
+## Plan: step 2, nav-pilot opt-in (navikt/copilot; owner go needed before any PR)
+1. `cli/nav-pilot/internal/local/runtime.go` pins one mlx-lm (0.31.3) and mlx (0.32.0) for every model.
+   Add an optional per-model runtime: a second hashed requirements set (mlx-lm @ 7b35ab5, mlx 0.32.5), installed into
+   its own venv only when a user picks a model that declares it. Default users get no change and no download.
+2. Manifest: a `runtime` field on the Qwen4 entry, `default: false`, channel alpha. `schema_version` stays 1
+   if older clients ignore unknown fields. Check that first: an old client must skip the entry, not crash.
+3. Capability block: Qwen4 inherits nothing. It gets its own "unmeasured" block until bench-capabilities has rows.
+4. Reviews: Fable on the nav-pilot change (supply chain: unreleased mlx-lm pinned by SHA with hashes) and on the
+   manifest entry (it is a release). Språkvask for any Norwegian user text.
+5. Exit: when mlx-lm ships a release with the `qwen4_moe` alias, drop the extra runtime and move Qwen4 onto the shared pin.
+Open decisions in ~/handoff/claude-hans/USER-TODO.md.
