@@ -89,7 +89,17 @@ export FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1
 # Also checks every model's weights are complete in the HF cache.
 .mise/tasks/ni""ght-run-3 --dry-run --part local --queue "$QF" > "$L/$N-preflight.log" 2>&1 \
   || { say "preflight failed, see $L/$N-preflight.log; not running"; exit 1; }
-trap 'mise run server-stop >/dev/null 2>&1 < /dev/null; rm -f "$PIDF" "$L/$N-step.queue"' EXIT   # no done marker unless all passed
+# Owner 2026-12-10 (#308): the host opencode v2 service shares opencode.db with bench sessions and could
+# continue a session's turns outside cplt. Stop it for the run, start it again at exit, and refuse to run
+# if it is still up. `status` prints the server URL while it runs.
+svc_up() { opencode service status 2>/dev/null | grep -q '^http'; }
+SVC=0
+if svc_up; then
+  opencode service stop >/dev/null 2>&1; sleep 2
+  svc_up && { say "host opencode service still running after stop; not running"; exit 1; }
+  SVC=1; say "host opencode service stopped for the run"
+fi
+trap 'mise run server-stop >/dev/null 2>&1 < /dev/null; rm -f "$PIDF" "$L/$N-step.queue"; [ "$SVC" = 1 ] && opencode service start >/dev/null 2>&1 && say "host opencode service started again"' EXIT   # no done marker unless all passed
 trap '[ -n "${NR:-}" ] && kill -TERM "$NR" 2>/dev/null; wait "${NR:-}"; exit 130' INT TERM
 say "running: checkout at $(git rev-parse --short HEAD); local only, \$0 cloud"
 # probe <profile>: 0 = tool_calls parsed, 1 = no tool_calls, 2 = server or request error
