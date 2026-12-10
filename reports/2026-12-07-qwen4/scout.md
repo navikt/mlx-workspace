@@ -1,7 +1,7 @@
 # New local models since 2026-10-11 (scout, working)
 
-Status: in progress. Started 2026-12-07.
-Previous scan: [reports/2026-10-11-newmodels](../reports/2026-10-11-newmodels/report.md).
+Status: finished 2026-12-10. Results: [reports/2026-12-07-qwen4/report.md](report.md); tonight: [reports/2026-12-10-qwen4-capabilities/plan.md](../2026-12-10-qwen4-capabilities/plan.md).
+Previous scan: [reports/2026-10-11-newmodels](../2026-10-11-newmodels/report.md).
 Current default: qwen3.6-35b-a3b-optiq (see `manifest/models.json`).
 
 ## Repo status at start
