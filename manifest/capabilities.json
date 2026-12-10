@@ -368,6 +368,57 @@
           "local_n": 25
         }
       }
+    },
+    "mlx-community/Qwen4-35B-A3B-4bit": {
+      "bar": {
+        "confidence": 0.9,
+        "x_caught": 0.9,
+        "x_silent": 0.95,
+        "min_runs": 5,
+        "min_tasks": 2
+      },
+      "classes": {
+        "read-qa": {
+          "delegate": "cloud",
+          "local": "cloud",
+          "delegate_k": 0,
+          "delegate_n": 0,
+          "local_k": 34,
+          "local_n": 36
+        },
+        "edit-single": {
+          "delegate": "cloud",
+          "local": "not-yet",
+          "delegate_k": 0,
+          "delegate_n": 0,
+          "local_k": 45,
+          "local_n": 48
+        },
+        "edit-multi-mechanical": {
+          "delegate": "cloud",
+          "local": "trusted",
+          "delegate_k": 0,
+          "delegate_n": 0,
+          "local_k": 24,
+          "local_n": 24
+        },
+        "create-file": {
+          "delegate": "cloud",
+          "local": "trusted",
+          "delegate_k": 0,
+          "delegate_n": 0,
+          "local_k": 35,
+          "local_n": 36
+        },
+        "debug": {
+          "delegate": "cloud",
+          "local": "cloud",
+          "delegate_k": 0,
+          "delegate_n": 0,
+          "local_k": 0,
+          "local_n": 0
+        }
+      }
     }
   },
   "owner_decisions": {
@@ -1709,6 +1760,178 @@
             "frontier-qwen3.8-27b-optiq-4bit-base-20261014-171642.json",
             "frontier-qwen3.8-27b-optiq-4bit-base-20261014-200113.json"
           ]
+        }
+      }
+    },
+    "mlx-community/Qwen4-35B-A3B-4bit": {
+      "read-qa": {
+        "delegate": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
+        },
+        "local": {
+          "verdict": "cloud",
+          "k": 34,
+          "n": 36,
+          "lb": 0.873,
+          "bar": 0.95,
+          "p_cloud": 1.0,
+          "runs": 12,
+          "tasks": [
+            "D1",
+            "R2",
+            "R3"
+          ],
+          "condition": "cheap-ops profile=qwen4-35b-a3b-4bit temp=0.6 harness=a8089340aba3",
+          "cost_ratios": {},
+          "pooled_cost_ratio": null,
+          "files": [
+            "results-qwen4-35b-a3b-4bit-20261210-210241-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-211512-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-212532-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-213647-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-214748-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-220017-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-221051-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-222200-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-223448-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-224547-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-225722-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-231030-01.json"
+          ]
+        }
+      },
+      "edit-single": {
+        "delegate": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
+        },
+        "local": {
+          "verdict": "not-yet",
+          "k": 45,
+          "n": 48,
+          "lb": 0.877,
+          "bar": 0.9,
+          "p_cloud": 1.0,
+          "runs": 12,
+          "tasks": [
+            "E1",
+            "E3b",
+            "O1",
+            "O2"
+          ],
+          "condition": "cheap-ops profile=qwen4-35b-a3b-4bit temp=0.6 harness=a8089340aba3",
+          "cost_ratios": {},
+          "pooled_cost_ratio": null,
+          "files": [
+            "results-qwen4-35b-a3b-4bit-20261210-210241-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-211512-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-212532-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-213647-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-214748-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-220017-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-221051-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-222200-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-223448-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-224547-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-225722-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-231030-01.json"
+          ]
+        }
+      },
+      "edit-multi-mechanical": {
+        "delegate": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
+        },
+        "local": {
+          "verdict": "trusted",
+          "k": 24,
+          "n": 24,
+          "lb": 0.936,
+          "bar": 0.9,
+          "p_cloud": 1.0,
+          "runs": 12,
+          "tasks": [
+            "M1",
+            "M2"
+          ],
+          "condition": "cheap-ops profile=qwen4-35b-a3b-4bit temp=0.6 harness=a8089340aba3",
+          "cost_ratios": {},
+          "pooled_cost_ratio": null,
+          "files": [
+            "results-qwen4-35b-a3b-4bit-20261210-210241-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-211512-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-212532-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-213647-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-214748-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-220017-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-221051-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-222200-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-223448-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-224547-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-225722-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-231030-01.json"
+          ]
+        }
+      },
+      "create-file": {
+        "delegate": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
+        },
+        "local": {
+          "verdict": "trusted",
+          "k": 35,
+          "n": 36,
+          "lb": 0.912,
+          "bar": 0.9,
+          "p_cloud": 1.0,
+          "runs": 12,
+          "tasks": [
+            "D3",
+            "G2",
+            "T1"
+          ],
+          "condition": "cheap-ops profile=qwen4-35b-a3b-4bit temp=0.6 harness=a8089340aba3",
+          "cost_ratios": {},
+          "pooled_cost_ratio": null,
+          "files": [
+            "results-qwen4-35b-a3b-4bit-20261210-210241-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-211512-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-212532-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-213647-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-214748-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-220017-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-221051-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-222200-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-223448-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-224547-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-225722-01.json",
+            "results-qwen4-35b-a3b-4bit-20261210-231030-01.json"
+          ]
+        }
+      },
+      "debug": {
+        "delegate": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
+        },
+        "local": {
+          "verdict": "cloud",
+          "k": 0,
+          "n": 0,
+          "note": "no data"
         }
       }
     }

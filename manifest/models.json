@@ -332,6 +332,90 @@
       }
     }
   ],
+  "runtime_models": [
+    {
+      "key": "qwen4-35b-a3b-4bit",
+      "name": "Qwen4 35B A3B 4bit",
+      "model": "mlx-community/Qwen4-35B-A3B-4bit",
+      "revision": "8f55c0174eea7d6ee46ccaefdc1b59b219800209",
+      "backend": "mlx-lm",
+      "default": false,
+      "role": "Opt-in for 64 GB machines, level with the default on our quality frontier, in its own environment",
+      "expect": "Opt-in for 64 GB machines, never the default. Qwen4 35B A3B, 33 GB of weights, scored level with the default on our quality frontier (57 of 80 each). Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model. Peak memory and long prompts are not yet measured.",
+      "weights_gb": 33,
+      "min_ram_gb": 64,
+      "wired_limit_gb": 48,
+      "params": {
+        "MLX_MODEL": "mlx-community/Qwen4-35B-A3B-4bit",
+        "MLX_SERVER_TYPE": "mlx-lm",
+        "MLX_CACHE_SIZE": "3",
+        "MLX_CACHE_BYTES": "12884901888",
+        "MLX_MAX_TOKENS": "32768",
+        "MLX_OPENCODE_CONTEXT": "65536",
+        "MLX_OPENCODE_OUTPUT": "16384",
+        "MLX_OPENCODE_CHUNK_TIMEOUT": "600000",
+        "MLX_CHAT_TEMPLATE_ARGS": "{\"enable_thinking\": false}",
+        "MLX_TOP_K": "20",
+        "MLX_TOP_P": "0.95",
+        "MLX_MIN_P": "0.0",
+        "MLX_NAV_PILOT_TEMPERATURE": "0.6",
+        "MLX_NAV_PILOT_TOP_P": "0.95"
+      },
+      "runtime": "mlx-lm-7b35ab5",
+      "capabilities": {
+        "bar": {
+          "confidence": 0.9,
+          "x_caught": 0.9,
+          "x_silent": 0.95,
+          "min_runs": 5,
+          "min_tasks": 2
+        },
+        "classes": {
+          "read-qa": {
+            "delegate": "cloud",
+            "local": "cloud",
+            "delegate_k": 0,
+            "delegate_n": 0,
+            "local_k": 34,
+            "local_n": 36
+          },
+          "edit-single": {
+            "delegate": "cloud",
+            "local": "not-yet",
+            "delegate_k": 0,
+            "delegate_n": 0,
+            "local_k": 45,
+            "local_n": 48
+          },
+          "edit-multi-mechanical": {
+            "delegate": "cloud",
+            "local": "trusted",
+            "delegate_k": 0,
+            "delegate_n": 0,
+            "local_k": 24,
+            "local_n": 24
+          },
+          "create-file": {
+            "delegate": "cloud",
+            "local": "trusted",
+            "delegate_k": 0,
+            "delegate_n": 0,
+            "local_k": 35,
+            "local_n": 36
+          },
+          "debug": {
+            "delegate": "cloud",
+            "local": "cloud",
+            "delegate_k": 0,
+            "delegate_n": 0,
+            "local_k": 0,
+            "local_n": 0
+          }
+        }
+      },
+      "min_nav_pilot": "2026.12.10-113753-c85f961"
+    }
+  ],
   "replaced": {
     "mlx-community/Qwen3.8-27B-4bit": "qwen3.8-27b-optiq-4bit"
   }

@@ -1,9 +1,9 @@
 [meta]
 name               = "Qwen4 35B A3B 4bit"
 released           = "2026-12"
-status             = "untested"
+status             = "testing"
 spec_source        = "config.json"
-notes              = "Successor to the optiq default (reports/2026-12-07-qwen4/plan.md). Apache 2.0, 32.2 GB, text-only port (no MTP, no vision). Needs mlx-lm with the qwen4_moe alias (ml-explore/mlx-lm#2140, unreleased), served from its own venv through MLX_LM_BIN. Bench-only."
+notes              = "Opt-in through runtime_models since 2026-12-10: trusted for create-file and edit-multi-mechanical as the main agent (reports/2026-12-10-qwen4-capabilities/). Level with the optiq default on the quality frontier (reports/2026-12-07-qwen4/report.md). Apache 2.0, 32.2 GB, text-only port (no MTP, no vision). Needs mlx-lm with the qwen4_moe alias (ml-explore/mlx-lm#2140, unreleased), served from its own venv through MLX_LM_BIN (bench) or nav-pilot runtime mlx-lm-7b35ab5 (users)."
 model_vram_gb      = 33
 gpu_wired_limit_gb = 48
 machine_min_ram_gb = 64
