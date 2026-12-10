@@ -9,12 +9,30 @@
 #     wired, 1-min load below 6;
 #   - one instance (qwen4-cap.pid), never twice (qwen4-cap.done, checked at start and after the wait);
 #   - per model a 5-min probe: one chat completion with tools, response in
-#     .bench-logs/qwen4-cap-probe-<profile>.json. No parsed tool_calls: "rejected: parser", next model.
+#     .bench-logs/qwen4-cap-probe-<profile>.json. No parsed tool_calls: "rejected: parser", stop, no done marker.
 #     Parsed: that model's lines of qwen4-cap.queue, one night-run-3 call per line, a stray src/
 #     moved to .bench-logs/ before each (#186);
 #   - done marker only if every probe ran and every pass passed. A failed pass stops the launcher.
 # Gives up after 72 h. Stop it: kill <pid on the first log line>.
 set -u
+# check_pass LOG RESULT: 0 ok, 1 a step FAILed or SKIPped, 2 a step hit TIMEOUT (a truncated pass
+# must not pool), 3 no result file, 4 no record made a tool call. night-run-3 exits 0 on TIMEOUT.
+check_pass() {
+  grep -qE '^[0-9:]+ +(FAIL|SKIP)' "$1" && return 1
+  grep -qE '^[0-9:]+ +TIMEOUT' "$1" && return 2
+  [ -f "$2" ] || return 3
+  # A pass where no sample made a tool call measured the harness, not the model (2026-12-09).
+  python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).values(); sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$2" || return 4
+}
+if [ "${1:-}" = --self-check ]; then   # fake step lines and result files, one per guard
+  t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+  echo '{"M1": {"tool_calls": 3}}' > "$t/ok.json"; echo '{"M1": {"tool_calls": 0}}' > "$t/zero.json"
+  printf '01:02:03  OK  ops\n' > "$t/ok.log"; printf '01:02:03  TIMEOUT  ops\n' > "$t/to.log"
+  printf '01:02:03  FAIL  ops\n' > "$t/fail.log"; printf '01:02:03  SKIP  ops\n' > "$t/skip.log"
+  f=0; x() { check_pass "$t/$2" "$t/$3"; r=$?; [ "$r" = "$1" ] || { echo "FAIL $2 $3: got $r, want $1"; f=1; }; }
+  x 0 ok.log ok.json; x 1 fail.log ok.json; x 1 skip.log ok.json; x 2 to.log ok.json; x 3 ok.log none.json; x 4 ok.log zero.json
+  [ "$f" = 0 ] && echo "self-check: PASS"; exit "$f"
+fi
 MAIN=~/mlx-workspace
 cd "$MAIN" || exit 1
 L="$MAIN/.b""ench-logs"
@@ -110,7 +128,7 @@ failed=0 i=0
 for m in $MODELS; do
   say "$m: probe"
   probe "$m"; prc=$?
-  if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json)"; continue; fi
+  if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json); stopping, no done marker"; exit 1; fi
   if [ "$prc" != 0 ]; then say "$m: probe error (see $L/$N-server-$m.log); next model, no done marker"; failed=1; continue; fi
   say "$m: probe parsed tool_calls; running the cheap-ops passes"
   while read -r line; do
@@ -118,16 +136,17 @@ for m in $MODELS; do
     unstray "before pass $i"   # #186: a sample wrote outside its task directory
     { sed -n '/^#/p' "$QF"; echo "$line"; } > "$L/$N-step.queue"
     say "pass $i ($m)"
+    : > "$L/$N-start-$i"   # this pass's result file is the one newer than this
     FRONTIER_MODEL="$m" NIGHT_REPORT="$R/$m-results-$i.md" .mise/tasks/ni""ght-run-3 --part local --queue "$L/$N-step.queue" < /dev/null &
     NR=$!; wait "$NR"; rc=$?; say "pass $i exited $rc"
-    # night-run-3 exits 0 even when a step FAILs (preflight included): check its step lines too
-    if [ "$rc" -ne 0 ] || tail -n 40 "$L/$N.log" | grep -qE '^[0-9:]+ +(FAIL|SKIP)'; then
-      say "pass $i failed; stopping, no done marker"; exit 1
+    j=$(find bench -maxdepth 1 -name "results-$m-*.json" -newer "$L/$N-start-$i" | head -1)
+    tail -n 40 "$L/$N.log" > "$L/$N-tail"; check_pass "$L/$N-tail" "${j:-/nonexistent}"; c=$?
+    if [ "$rc" -ne 0 ] || [ "$c" != 0 ]; then
+      # A pass that did not finish cleanly is not a result: quarantine it so it never pools (rule 6).
+      q=$(case "$c" in 1) echo fail;; 2) echo timeout;; 4) echo no-tool-calls;; *) echo rc$rc;; esac)
+      [ -n "$j" ] && mv "$j" "bench/quarantine/$(basename "$j" .json)-$q.json" && say "moved $j to bench/quarantine (-$q)"
+      say "pass $i: $q (check $c, exit $rc); stopping, no done marker"; exit 1
     fi
-    # A pass where no sample made a tool call measured the harness, not the model (2026-12-09).
-    j=$(ls -t bench/results-"$m"-*.json 2>/dev/null | head -1)
-    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])).values(); sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$j" \
-      || { say "pass $i: no sample in $j made a tool call; harness fault, stopping, no done marker"; exit 1; }
     sleep 60   # cf-r34 pass 3 hit its gradle preflight 0 s after pass 2 ended
   done < <(grep -v '^#' "$QF" | awk -v m="$m" '$NF == m')
 done
