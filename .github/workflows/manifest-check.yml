@@ -21,6 +21,8 @@ jobs:
           python-version: "3.12"
       - name: models.json and the README table are current
         run: python3 .mise/tasks/model-manifest --check
+      - name: model-manifest guards (runtime entries fail closed)
+        run: python3 .mise/tasks/model-manifest --self-check
       - name: capabilities.json is current
         run: python3 .mise/tasks/bench-capabilities --check
       - name: frontier-summary.json is current and built from committed result files

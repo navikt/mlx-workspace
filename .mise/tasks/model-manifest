@@ -111,6 +111,20 @@ OFFERED = {
         "evidence": "reports/2026-10-12-open-questions/oq3a-results.md#215-gate-edit-single-on-the-8-bit-pooled-within-harness-7a11c4a406ce",
         "expect": "Opt-in for 64 GB machines, never the default: the default's model at 8-bit, 38 GB of weights. Not yet trusted for delegation. It verified 92 of 96 single-file edits in the current bench harness. In an older harness that split work one file per subtask it verified 40 of 48 multi-file edits, and 30 of 36 new test files with one retry. 12 of 12 Copilot sessions verified. About 73 tokens a second at 30k. A 49k prompt peaked at 46 GB of the 48 GB limit; longer prompts are unmeasured.",
     },
+    # Qwen4 35B A3B (reports/2026-12-07-qwen4/report.md), the first entry with its
+    # own runtime: it needs mlx-lm at 7b35ab5 (qwen4_moe, ml-explore/mlx-lm#2140,
+    # unreleased), which nav-pilot installs as a separate environment only when a
+    # developer picks it. It lands under runtime_models, never models, and only once
+    # manifest/capabilities.json trusts it for at least one class (see
+    # runtime_entries): until then the generator leaves it out and says so.
+    "qwen4-35b-a3b-4bit": {
+        "revision": "8f55c0174eea7d6ee46ccaefdc1b59b219800209",
+        "default": False,
+        "runtime": "mlx-lm-7b35ab5",
+        "role": "Opt-in for 64 GB machines, the successor to the default, in its own environment",
+        "evidence": "reports/2026-12-07-qwen4/report.md",
+        "expect": "Opt-in for 64 GB machines, never the default. Qwen4, the successor to the default's model, 33 GB of weights. Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model.",
+    },
 }
 
 
@@ -172,6 +186,8 @@ MIN_NAV_PILOT = {
 def with_min_version(e: dict) -> dict:
     # Release versions are fixed-width date-time first, so max() orders them.
     need = [MIN_NAV_PILOT[k] for k in e["params"] if k in MIN_NAV_PILOT]
+    if "runtime" in e:
+        need.append(RUNTIMES[e["runtime"]]["min_nav_pilot"])
     if need:
         # A client that withholds the default has no default left and refuses
         # the whole manifest, which is the schema-major brake by accident.
@@ -183,8 +199,33 @@ def with_min_version(e: dict) -> dict:
     return e
 
 
+# Runtimes nav-pilot can provision (the `runtimes` table in
+# cli/nav-pilot/internal/local/runtime.go, navikt/copilot#3919), with the mlx-lm
+# and mlx versions it pins and the first release that has it. An entry whose
+# profile pins other versions would be measured on one server and served on
+# another, so the generator refuses it. The manifest picks a runtime by id and
+# can never add one: a new id here is useless until nav-pilot ships it.
+RUNTIMES = {
+    "mlx-lm-7b35ab5": {"mlx_lm": "0.32.3.dev27+g7b35ab571", "mlx": "0.32.5",
+                       "min_nav_pilot": "2026.12.10-113753-c85f961"},  # navikt/copilot#3919
+}
+# How a bench profile points at its own mlx-lm. Local to this machine; nav-pilot
+# provisions the runtime itself, so these never reach the manifest.
+RUNTIME_PARAMS = ("MLX_LM_BIN", "MLX_LM_VERSION", "MLX_LM_MLX_VERSION")
+
+
 def entry(key: str) -> dict:
     meta, params = P.load(key)
+    runtime = OFFERED[key].get("runtime")
+    if runtime:
+        pins = RUNTIMES.get(runtime)
+        if pins is None:
+            raise SystemExit(f"\u2717 {key} names runtime {runtime}, which nav-pilot does not know")
+        got = (params.get("MLX_LM_VERSION"), params.get("MLX_LM_MLX_VERSION"))
+        if got != (pins["mlx_lm"], pins["mlx"]):
+            raise SystemExit(f"\u2717 {key} was measured on mlx-lm {got[0]} / mlx {got[1]}, "
+                             f"and runtime {runtime} pins {pins['mlx_lm']} / {pins['mlx']}")
+        params = {k: v for k, v in params.items() if k not in RUNTIME_PARAMS}
     hf_id = params["MLX_MODEL"]
     org = hf_id.split("/")[0]
     if org not in ALLOWED_ORGS:
@@ -214,6 +255,7 @@ def entry(key: str) -> dict:
         "wired_limit_gb": meta.get("gpu_wired_limit_gb"),
         # Everything the server and the clients need, already validated here.
         "params": check_params({k: v for k, v in params.items() if k.startswith("MLX_")}, key),
+        **({"runtime": runtime} if runtime else {}),
         **({"recommended_for": check_recommended(offer["recommended_for"], key)} if offer.get("recommended_for") else {}),
     }
 
@@ -266,18 +308,62 @@ def with_capabilities(e: dict) -> dict:
     return e
 
 
+def trusted_somewhere(e: dict) -> bool:
+    return any(v[mode] == "trusted" for v in e.get("capabilities", {}).get("classes", {}).values()
+               for mode in MODE_WORDS)
+
+
+def runtime_entries(entries: list) -> list:
+    """The runtime_models list: fail closed on anything not yet trusted.
+
+    A runtime entry costs a developer a second Python environment, so it is only
+    offered once manifest/capabilities.json (written by bench-capabilities, never
+    by hand) trusts the model for at least one class. Until then it is left out
+    with a warning, which keeps the manifest a release of what has been decided.
+    """
+    out = []
+    for e in entries:
+        if e["default"]:
+            raise SystemExit(f"\u2717 {e['key']} needs runtime {e['runtime']} and cannot be the default")
+        if not trusted_somewhere(e):
+            print(f"! {e['key']} is not trusted for any class yet; left out of runtime_models", file=sys.stderr)
+            continue
+        out.append(e)
+    return out
+
+
+MODE_WORDS = {"delegate": "hand-over", "local": "main agent"}
+
+if "--self-check" in sys.argv[1:]:
+    fake = lambda state: {"key": "x", "runtime": "mlx-lm-7b35ab5", "default": False, "params": {},
+                          "capabilities": {"classes": {"edit-single": {"delegate": state, "local": "cloud"}}}}
+    assert runtime_entries([fake("cloud")]) == [], "an untrusted runtime entry was emitted"
+    assert runtime_entries([fake("not-yet")]) == [], "a not-yet runtime entry was emitted"
+    assert runtime_entries([fake("trusted")]) == [fake("trusted")]
+    try:
+        runtime_entries([{**fake("trusted"), "default": True}])
+        raise AssertionError("a runtime entry was allowed as the default")
+    except SystemExit:
+        pass
+    assert with_min_version(fake("trusted"))["min_nav_pilot"] == "2026.12.10-113753-c85f961"
+    print("\u2713 model-manifest self-check")
+    sys.exit(0)
+
+built = [with_min_version(with_capabilities(check_prose(entry(k)))) for k in OFFERED]
 manifest = {
     "schema_version": SCHEMA_VERSION,
     "channel": "alpha",
     "note": "Generated from profiles/ by 'mise run model-manifest'. Do not edit by hand.",
-    "models": [with_min_version(with_capabilities(check_prose(entry(k)))) for k in OFFERED],
+    "models": [e for e in built if "runtime" not in e],
+    # Only nav-pilot with navikt/copilot#3919 reads this key; older ones never see it.
+    **({"runtime_models": rt} if (rt := runtime_entries([e for e in built if "runtime" in e])) else {}),
     "replaced": REPLACED,
 }
 
 for old, new in REPLACED.items():
     if new not in OFFERED:
         raise SystemExit(f"\u2717 {old} is replaced by {new}, which is not offered")
-    if any(m["model"] == old for m in manifest["models"]):
+    if any(m["model"] == old for m in manifest["models"] + manifest.get("runtime_models", [])):
         raise SystemExit(f"\u2717 {old} is listed as replaced but is still offered")
 
 missing = [k for k in OFFERED if k not in P.list_keys()]
@@ -297,7 +383,6 @@ CLASS_WORDS = {
     "create-file": "creating files",
     "debug": "debugging",
 }
-MODE_WORDS = {"delegate": "hand-over", "local": "main agent"}
 
 
 def trusted_for(m: dict) -> str:
@@ -319,7 +404,7 @@ def row(m: dict) -> str:
     k = lambda v: f"{int(v) // 1024}k"
     return " | ".join([
         f"| [{m['name']}](https://huggingface.co/{m['model']})",
-        "**default**" if m["default"] else "opt-in",
+        "**default**" if m["default"] else "opt-in, own runtime" if "runtime" in m else "opt-in",
         f"{m['min_ram_gb']} GB",
         f"{k(p['MLX_OPENCODE_CONTEXT'])} / {k(p['MLX_OPENCODE_OUTPUT'])}",
         trusted_for(m),
@@ -343,7 +428,7 @@ def readme(text: str) -> str:
     table = "\n".join([
         "| Model | Status | RAM | Context / reply | Trusted for (verified) | Evidence |",
         "|---|---|---|---|---|---|",
-        *map(row, manifest["models"]),
+        *map(row, manifest["models"] + manifest.get("runtime_models", [])),
         "",
         "Hand-over: the cloud agent hands the task to the local model. Main agent: the local model runs the"
         " session itself. \\* Owner decision: measured as the main agent with one retry, allowed for hand-over."
@@ -351,7 +436,7 @@ def readme(text: str) -> str:
         "",
         "Settings per model:",
         "",
-        *map(detail, manifest["models"]),
+        *map(detail, manifest["models"] + manifest.get("runtime_models", [])),
     ])
     if not TABLE.search(text):
         raise SystemExit("\u2717 README.md has no <!-- models:start --> / <!-- models:end --> markers")
@@ -370,5 +455,5 @@ OUT.parent.mkdir(exist_ok=True)
 for path, text in outputs.items():
     path.write_text(text)
 print(f"\u2713 {OUT.relative_to(ROOT)}  schema {SCHEMA_VERSION}, {len(manifest['models'])} models; README table")
-for m in manifest["models"]:
+for m in manifest["models"] + manifest.get("runtime_models", []):
     print(f"   {'*' if m['default'] else ' '} {m['key']:20s} {m['model']}")
