@@ -13,7 +13,7 @@
 #     Parsed: that model's lines of qwen4-cap.queue, one night-run-3 call per line, a stray src/
 #     moved to .bench-logs/ before each (#186);
 #   - done marker only if every probe ran and every pass passed. A failed pass stops the launcher.
-# Gives up after 72 h. Stop it: kill <pid on the first log line>.
+# Gives up after 72 h. Stop it: kill <pid on the first log line>. After kill -9 or a reboot, run: opencode service start.
 set -u
 # check_pass LOG RESULT: 0 ok, 1 a step FAILed or SKIPped, 2 a step hit TIMEOUT (a truncated pass
 # must not pool), 3 no result file, 4 no record made a tool call. night-run-3 exits 0 on TIMEOUT.
@@ -85,11 +85,21 @@ export HF_HUB_OFFLINE=1
 [ -x "$JDK/bin/java" ] || { say "no JDK 21 at $JDK; not running"; exit 1; }
 unstray() { local m s; for m in $MODELS; do [ -e "workspaces/$m/src" ] || continue; s="$L/$N-stray-src-$(date +%H%M%S)-$m"; mv "workspaces/$m/src" "$s" && say "$1: moved stray workspaces/$m/src to $s"; done; }
 unstray "before preflight"
+# Owner 2026-12-10 (#308): the host opencode v2 service shares opencode.db with bench sessions and could
+# continue a session's turns outside cplt. Stop it for the run (before the dry-run session too), start it
+# again at exit, and refuse to run unless `status` says exactly "stopped". Rechecked before every pass.
+svc_down() { [ "$(opencode service status 2>&1)" = stopped ]; }
+SVC=0
+trap 'mise run server-stop >/dev/null 2>&1 < /dev/null; rm -f "$PIDF" "$L/$N-step.queue"; if [ "$SVC" = 1 ]; then opencode service start >/dev/null 2>&1 && say "host opencode service started again" || say "host opencode service did not start; run: opencode service start"; fi' EXIT   # no done marker unless all passed
+if ! svc_down; then
+  SVC=1; opencode service stop >/dev/null 2>&1; sleep 2
+  svc_down || { say "host opencode service not stopped (status: $(opencode service status 2>&1 | head -1)); not running"; exit 1; }
+  say "host opencode service stopped for the run"
+fi
 export FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1
 # Also checks every model's weights are complete in the HF cache.
 .mise/tasks/ni""ght-run-3 --dry-run --part local --queue "$QF" > "$L/$N-preflight.log" 2>&1 \
   || { say "preflight failed, see $L/$N-preflight.log; not running"; exit 1; }
-trap 'mise run server-stop >/dev/null 2>&1 < /dev/null; rm -f "$PIDF" "$L/$N-step.queue"' EXIT   # no done marker unless all passed
 trap '[ -n "${NR:-}" ] && kill -TERM "$NR" 2>/dev/null; wait "${NR:-}"; exit 130' INT TERM
 say "running: checkout at $(git rev-parse --short HEAD); local only, \$0 cloud"
 # probe <profile>: 0 = tool_calls parsed, 1 = no tool_calls, 2 = server or request error
@@ -135,6 +145,7 @@ for m in $MODELS; do
     i=$((i + 1))
     unstray "before pass $i"   # #186: a sample wrote outside its task directory
     { sed -n '/^#/p' "$QF"; echo "$line"; } > "$L/$N-step.queue"
+    svc_down || { say "host opencode service came back before pass $i; stopping, no done marker"; exit 1; }
     say "pass $i ($m)"
     : > "$L/$N-start-$i"   # this pass's result file is the one newer than this
     FRONTIER_MODEL="$m" NIGHT_REPORT="$R/$m-results-$i.md" .mise/tasks/ni""ght-run-3 --part local --queue "$L/$N-step.queue" < /dev/null &
