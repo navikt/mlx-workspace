@@ -123,7 +123,7 @@ OFFERED = {
         "runtime": "mlx-lm-7b35ab5",
         "role": "Opt-in for 64 GB machines, level with the default on our quality frontier, in its own environment",
         "evidence": "reports/2026-12-07-qwen4/report.md",
-        "expect": "Opt-in for 64 GB machines, never the default. Qwen4 35B A3B, 33 GB of weights, scored level with the default on our quality frontier (57 of 80 each). Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model.",
+        "expect": "Opt-in for 64 GB machines, never the default. Qwen4 35B A3B, 33 GB of weights, scored level with the default on our quality frontier (57 of 80 each). Runs in its own Python environment with a newer mlx-lm, which nav-pilot installs only when you choose this model and removes with purge. Trusted only for the task classes listed in its capabilities; everything else stays on the cloud model. Peak memory and long prompts are not yet measured.",
     },
 }
 
@@ -214,9 +214,8 @@ RUNTIMES = {
 RUNTIME_PARAMS = ("MLX_LM_BIN", "MLX_LM_VERSION", "MLX_LM_MLX_VERSION")
 
 
-def entry(key: str) -> dict:
-    meta, params = P.load(key)
-    runtime = OFFERED[key].get("runtime")
+def runtime_params(key: str, runtime, params: dict) -> dict:
+    """Check a runtime entry's pins and strip how the bench finds its mlx-lm."""
     if runtime:
         pins = RUNTIMES.get(runtime)
         if pins is None:
@@ -226,6 +225,17 @@ def entry(key: str) -> dict:
             raise SystemExit(f"\u2717 {key} was measured on mlx-lm {got[0]} / mlx {got[1]}, "
                              f"and runtime {runtime} pins {pins['mlx_lm']} / {pins['mlx']}")
         params = {k: v for k, v in params.items() if k not in RUNTIME_PARAMS}
+    # MLX_LM_BIN is a path on this machine; any MLX_LM_* key in a served entry is a leak.
+    leaked = sorted(k for k in params if k.startswith("MLX_LM_"))
+    if leaked:
+        raise SystemExit(f"\u2717 {key} would serve bench-only params: {', '.join(leaked)}")
+    return params
+
+
+def entry(key: str) -> dict:
+    meta, params = P.load(key)
+    runtime = OFFERED[key].get("runtime")
+    params = runtime_params(key, runtime, params)
     hf_id = params["MLX_MODEL"]
     org = hf_id.split("/")[0]
     if org not in ALLOWED_ORGS:
@@ -313,7 +323,7 @@ def trusted_somewhere(e: dict) -> bool:
                for mode in MODE_WORDS)
 
 
-def runtime_entries(entries: list) -> list:
+def runtime_entries(entries: list, shipped: set = frozenset()) -> list:
     """The runtime_models list: fail closed on anything not yet trusted.
 
     A runtime entry costs a developer a second Python environment, so it is only
@@ -326,6 +336,10 @@ def runtime_entries(entries: list) -> list:
         if e["default"]:
             raise SystemExit(f"\u2717 {e['key']} needs runtime {e['runtime']} and cannot be the default")
         if not trusted_somewhere(e):
+            # Already served and still offered: dropping it would unship it without a decision.
+            if e["key"] in shipped:
+                raise SystemExit(f"\u2717 {e['key']} is in the committed runtime_models but no longer trusted; "
+                                 "remove it from OFFERED to withdraw it on purpose")
             print(f"! {e['key']} is not trusted for any class yet; left out of runtime_models", file=sys.stderr)
             continue
         out.append(e)
@@ -333,6 +347,39 @@ def runtime_entries(entries: list) -> list:
 
 
 MODE_WORDS = {"delegate": "hand-over", "local": "main agent"}
+
+def assemble(built: list, shipped: set) -> dict:
+    m = {
+        "schema_version": SCHEMA_VERSION,
+        "channel": "alpha",
+        "note": "Generated from profiles/ by 'mise run model-manifest'. Do not edit by hand.",
+        "models": [e for e in built if "runtime" not in e],
+        # Only nav-pilot with navikt/copilot#3919 reads this key; older ones never see it.
+        **({"runtime_models": rt} if (rt := runtime_entries([e for e in built if "runtime" in e], shipped)) else {}),
+        "replaced": REPLACED,
+    }
+    return check_no_runtime_in_models(m)
+
+
+def check_no_runtime_in_models(m: dict) -> dict:
+    # Older nav-pilot reads "models" and would run a runtime entry in the shared environment.
+    bad = [e["key"] for e in m["models"] if "runtime" in e]
+    if bad:
+        raise SystemExit(f"\u2717 {', '.join(bad)} need a runtime and must not be under models")
+    return m
+
+
+def shipped_runtime_keys() -> set:
+    return {e["key"] for e in json.loads(OUT.read_text()).get("runtime_models", [])} if OUT.exists() else set()
+
+
+def refuses(fn, *a) -> bool:
+    try:
+        fn(*a)
+    except SystemExit:
+        return True
+    return False
+
 
 if "--self-check" in sys.argv[1:]:
     fake = lambda state: {"key": "x", "runtime": "mlx-lm-7b35ab5", "default": False, "params": {},
@@ -345,20 +392,22 @@ if "--self-check" in sys.argv[1:]:
         raise AssertionError("a runtime entry was allowed as the default")
     except SystemExit:
         pass
+    assert refuses(runtime_entries, [fake("cloud")], {"x"}), "a shipped runtime entry was dropped silently"
+    assert refuses(check_no_runtime_in_models, {"models": [fake("trusted")]}), "a runtime entry under models passed"
+    plain = {"key": "p", "default": True, "params": {}}
+    m = assemble([plain, fake("trusted")], set())
+    assert m["models"] == [plain] and m["runtime_models"] == [fake("trusted")], "runtime entry in the wrong list"
+    pinned = {"MLX_MODEL": "a/b", "MLX_LM_BIN": "~/x", "MLX_LM_VERSION": "0.32.3.dev27+g7b35ab571",
+              "MLX_LM_MLX_VERSION": "0.32.5"}
+    assert runtime_params("x", "mlx-lm-7b35ab5", pinned) == {"MLX_MODEL": "a/b"}
+    assert refuses(runtime_params, "x", "mlx-lm-7b35ab5", {**pinned, "MLX_LM_VERSION": "0.31.3"}), "pin mismatch passed"
+    assert refuses(runtime_params, "x", None, {"MLX_LM_BIN": "~/x"}), "an MLX_LM_* param would be served"
     assert with_min_version(fake("trusted"))["min_nav_pilot"] == "2026.12.10-113753-c85f961"
     print("\u2713 model-manifest self-check")
     sys.exit(0)
 
 built = [with_min_version(with_capabilities(check_prose(entry(k)))) for k in OFFERED]
-manifest = {
-    "schema_version": SCHEMA_VERSION,
-    "channel": "alpha",
-    "note": "Generated from profiles/ by 'mise run model-manifest'. Do not edit by hand.",
-    "models": [e for e in built if "runtime" not in e],
-    # Only nav-pilot with navikt/copilot#3919 reads this key; older ones never see it.
-    **({"runtime_models": rt} if (rt := runtime_entries([e for e in built if "runtime" in e])) else {}),
-    "replaced": REPLACED,
-}
+manifest = assemble(built, shipped_runtime_keys())
 
 for old, new in REPLACED.items():
     if new not in OFFERED:
