@@ -172,7 +172,7 @@ def repairs(log_text, repo_name=""):
             continue
         tool = part.get("tool")
         inp = (part.get("state") or {}).get("input") or {}
-        if tool == "task":
+        if tool in ("task", "subagent"):  # opencode v2 renamed task to subagent
             named = _paths_in(inp, repo_name)
             dispatched |= named
             order.append(("dispatch", named))
@@ -217,6 +217,9 @@ def self_check():
     assert r["repaired_files"] == ["src/main/kotlin/no/nav/syfo/P.kt"], r
     # Other.kt was never dispatched, so editing it is work, not a repair.
     assert "Other.kt" not in "".join(r["repaired_files"])
+
+    ev[0]["part"]["tool"] = "subagent"  # opencode v2's name for task
+    assert repairs("\n".join(json.dumps(e) for e in ev), repo_name="repo")["repaired_files"] == r["repaired_files"]
 
     # No dispatches means no repairs, and no division by zero.
     assert repairs("")["repair_rate_upper_bound"] == 0.0

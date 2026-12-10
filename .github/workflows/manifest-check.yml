@@ -27,5 +27,7 @@ jobs:
         run: python3 .mise/tasks/bench-frontier summary --check
       - name: reports.json is current
         run: python3 .mise/tasks/reports-manifest --check
+      - name: every opencode launch passes --standalone (sandbox self-check)
+        run: python3 .mise/tasks/_sandbox.py
       - name: bench-cheap-ops target hooks are allowlisted and inert for Kotlin
         run: python3 .mise/tasks/_cheap_ops_target.py

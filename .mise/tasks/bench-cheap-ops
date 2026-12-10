@@ -122,7 +122,11 @@ def assert_workspace_is_clean():
     """
     allowed = {"AGENTS.md", "opencode.json", "kotlin", "weather-cli", ".DS_Store"}
     if globals().get("CFG", {}).get("workdir"): allowed.add(CFG["workdir"])  # target-hook
-    stray = sorted(p.name for p in ws.iterdir() if p.name not in allowed) if ws.exists() else []
+    # cplt 2026.12.08 creates these as empty mount points in the project dir at every
+    # session and leaves them on exit. Empty they hold nothing to read; with content they are stray.
+    cplt = {".agents", ".claude", ".github", ".opencode", ".pi"}
+    stray = sorted(p.name for p in ws.iterdir() if p.name not in allowed and not (
+        p.name in cplt and p.is_dir() and not p.is_symlink() and not any(p.iterdir()))) if ws.exists() else []
     if stray:
         raise SystemExit(
             f"\u2717 {ws} holds {', '.join(stray)}, which the agent can read and which the "
@@ -567,8 +571,8 @@ def run_task(task):
         # subprocess kills `mise run`, not the client it launched. Six orphaned
         # opencode processes accumulated over one day of killed runs, each
         # holding its session state, and the machine ended up in swap.
-        subprocess.run(["/usr/bin/pkill", "-f", "opencode --pure"], capture_output=True)
-        subprocess.run(["/usr/bin/pkill", "-f", "cplt --agent opencode"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "opencode run --standalone"], capture_output=True)
+        subprocess.run(["/usr/bin/pkill", "-f", "cplt --__cplt-env-fd [0-9]+ --agent opencode"], capture_output=True)
     finally:
         # Scoring needs git back, and so does the next task's reset. A crash here
         # would otherwise leave the checkout without history.

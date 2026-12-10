@@ -115,7 +115,7 @@ def opencode(out):
     cfg = bh.tomllib.loads(Path(os.environ["NAV_PILOT_CONFIG"]).read_text())
     cloud = os.environ.get("BENCH_CLOUD_MODEL") or cfg.get("model")
     prompt = "Hand this to the local-worker subagent and report its answer: " + task["prompt"]
-    argv = [bh.NAV_PILOT, "--client", "opencode", "--model", cloud, "--", "--pure", "run", "--format", "json", prompt]
+    argv = [bh.NAV_PILOT, "--client", "opencode", "--model", cloud, "--", "run", "--standalone", "--format", "json", prompt]
     log = ROOT / ".bench-logs" / f"navpilot-e2e-opencode-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     start, off = time.time(), bh.log_offset()
     with log.open("w") as fh:

@@ -99,7 +99,7 @@ def run_one(strategy, n, snap, cap):
 
     model = snap["local_model"] if cfg["session_model"] == "local" else snap["cloud_model"]
     argv = [NAV_PILOT, "--client", "opencode", "--model", model,
-            "--", "--pure", "run", "--format", "json", cfg["prompt"]]
+            "--", "run", "--standalone", "--format", "json", cfg["prompt"]]
 
     offset = bh.log_offset()
     started = time.time()

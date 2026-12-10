@@ -62,7 +62,7 @@ os.chdir(workspace_dir)
 os.environ.update(S.bench_env(os.environ))
 argv = S.cplt_argv(workspace_dir, workspace, server_port)
 if argv:
-    os.execvp("cplt", argv + ["--", "--pure", *sys.argv[1:]])
+    os.execvp("cplt", argv + ["--", "--standalone", *sys.argv[1:]])
 
 S.warn_unsandboxed(sys.stderr)
-os.execvp("opencode", ["opencode", "--pure"] + sys.argv[1:])
+os.execvp("opencode", ["opencode", "--standalone"] + sys.argv[1:])
