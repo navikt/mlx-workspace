@@ -2,7 +2,7 @@
 
 Trigger: a new model (BENCHMARKING.md, «When we benchmark»). It is the direct successor to the optiq
 default, and a colleague asked for it. The owner approved the download and run on 2026-12-07 (32.2 GB).
-Scout: [working/2026-12-07-newmodels-scout.md](../../working/2026-12-07-newmodels-scout.md).
+Scout: [scout.md](scout.md).
 
 | Profile | Weights | Size |
 |---|---|---|

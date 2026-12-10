@@ -12,13 +12,39 @@ measured against one: every recorded number assumes the version in the workspace
 
 Routine benchmarking has stopped. A run needs a trigger:
 
-- **A new candidate model.** A standard set of about 4 hours that answers "better than optiq?".
+- **A new candidate model.** It follows the protocol below.
 - **A nav-pilot release that touches local mode.** A short regression check.
+- **A client or sandbox update** (opencode, cplt, mlx-lm). First the preflight, then one real session with tool calls
+  before any night run. On 2026-12-08 two such updates turned a whole night into empty samples (#305, #307).
 
-No other runs. Every run names the decision it gates (see Queued runs below). The create-file
-retry2 run ([#169](https://github.com/navikt/mlx-workspace/pull/169), queued) is the last routine run.
 Open items in [reports/UNMEASURED.md](reports/UNMEASURED.md) are parked until a trigger fires.
 Current state: [MODEL-STATUS.md](MODEL-STATUS.md).
+
+### New-model protocol
+
+Owner decision 2026-12-10. Each step gates the next.
+
+1. **Scout, monthly.** Look at official organisations and `mlx-community` for open-weight models released since the
+   last scout that fit the 64 GB tier (4-bit at about 40 GB or less with KV cache) and do tool calling. Check every claim
+   against the model card. Write the shortlist to `reports/<date>-<topic>/scout.md`. Example:
+   [reports/2026-12-07-qwen4/scout.md](reports/2026-12-07-qwen4/scout.md).
+2. **Owner approves each download.** Weights pass [Model sources](#model-sources). A model that needs an
+   unreleased mlx-lm runs from its own pinned venv (`MLX_LM_BIN`, `MLX_LM_VERSION`, `MLX_LM_MLX_VERSION`), after the
+   upstream diff has been read in full.
+3. **Tool-call probe.** One chat completion with a tool. No parsed `tool_calls` means "rejected: parser", and it stops here.
+4. **Frontier standard set**, against an optiq rerun on the same harness: create-file and edit-multi-mechanical,
+   r1–r4, variant base, 5 runs. The decision rule is written in `plan.md` before the first sample. Example:
+   [reports/2026-12-07-qwen4/plan.md](reports/2026-12-07-qwen4/plan.md).
+5. **Capability classes**, only for a model that passes step 4. These are cheap-ops passes, because `bench-capabilities`
+   takes read-qa, edit-single, edit-multi-mechanical and create-file from cheap-ops only. 11 passes is the minimum
+   for read-qa to reach trusted. Example: [reports/2026-12-10-qwen4-capabilities/plan.md](reports/2026-12-10-qwen4-capabilities/plan.md).
+6. **Opt-in.** A model trusted in at least one class may ship as a non-default, opt-in entry in
+   `manifest/models.json`, once nav-pilot can install the runtime it needs. nav-pilot routes only the trusted classes to it.
+   The manifest is a release: Fable review before merge.
+
+Throughout: the model sees a controlled prompt, the workspace `AGENTS.md` only. The user's global instructions and
+the cplt brief are blocked, so results compare across models (owner decision 2026-12-10, issue #12). Every result
+records the client version (`meta.opencode`). Results from opencode v2 onwards are not comparable with v1 history.
 
 ## The three benchmarks
 

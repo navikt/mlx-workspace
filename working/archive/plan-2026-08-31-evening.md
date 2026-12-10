@@ -1,6 +1,6 @@
 # What is left, 31 August 2026
 
-> **Superseded as a tracker by [`PLAN.md`](../PLAN.md).** Kept because it records what was
+> **Superseded as a tracker by [`PLAN.md`](../../PLAN.md).** Kept because it records what was
 > outstanding on the day the alpha shipped, and because the reasoning behind each item is
 > here rather than in the tracker.
 
