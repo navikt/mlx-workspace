@@ -154,7 +154,7 @@ for m in $MODELS; do
     tail -n 40 "$L/$N.log" > "$L/$N-tail"; check_pass "$L/$N-tail" "${j:-/nonexistent}"; c=$?
     if [ "$rc" -ne 0 ] || [ "$c" != 0 ]; then
       # A pass that did not finish cleanly is not a result: quarantine it so it never pools (rule 6).
-      q=$(case "$c" in 1) echo fail;; 2) echo timeout;; 4) echo no-tool-calls;; *) echo rc$rc;; esac)
+      q=$(case "$c" in (1) echo fail;; (2) echo timeout;; (4) echo no-tool-calls;; (*) echo rc$rc;; esac)
       [ -n "$j" ] && mv "$j" "bench/quarantine/$(basename "$j" .json)-$q.json" && say "moved $j to bench/quarantine (-$q)"
       say "pass $i: $q (check $c, exit $rc); stopping, no done marker"; exit 1
     fi
