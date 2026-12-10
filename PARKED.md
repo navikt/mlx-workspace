@@ -18,7 +18,7 @@ Last updated 14 October 2026.
 | Other runtimes: BaseRT, uzu, MetalRT, vLLM-mlx, MLC | – | Speed claims only; harness rewrite; MetalRT is binary-only | Independent numbers showing a pass-rate gain | Harness adapter per runtime |
 | EAGLE-3 (mlx-vlm `--draft-kind`) | – | ~1.05x in the mlx-lm prototype | Upstream speedup ≥ 1.5x | Drafter, ~1 GPU h speed check |
 | Laguna, occamy, Qwen3.8 4-bit | – | Owner excluded them | Owner reverses | – |
-| navikt/cplt#761 (`allow_sysv_ipc`) | #263 | Open; the cplt owner blocked it because it weakens the sandbox. Replaced by #277 | Not planned | – |
+| navikt/cplt#761 (`allow_sysv_ipc`) | #263 | Closed; the cplt owner blocked it because it weakens the sandbox. Replaced by #277 | Not planned | – |
 
 ## Issues labelled `parked`
 

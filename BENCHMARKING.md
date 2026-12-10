@@ -63,8 +63,8 @@ every task, so an interrupted run keeps what it measured.
 | `MLX_SERVER_WAIT_SECONDS` | `900` | How long `server-wait` waits for a bind plus a first token |
 
 A single prompt takes the same path: `mise run opencode-headless "<prompt>"`. Everything after the
-task name goes to `opencode run`, so `--continue`, `--session`, `--model` and `--agent` work, and
-every invocation logs JSONL events to `.bench-logs/<key>-<timestamp>.jsonl`.
+task name goes to `opencode run --standalone` (opencode v2, #307). `--continue`, `--session`, `--model` and `--agent`
+are passed through but not yet verified under v2 (#311). Every invocation logs JSONL events to `.bench-logs/<key>-<timestamp>.jsonl`.
 
 ## Running weather-cli and cache-probe
 

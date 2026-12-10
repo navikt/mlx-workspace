@@ -6,11 +6,33 @@
 > [`reports/`](reports/), the design behind individual experiments in [`working/`](working/).
 > This file says what to do and why; it does not repeat their reasoning.
 
-Last touched 15 October 2026. Before that: 31 August 2026, the day the alpha shipped.
+Last touched 10 December 2026. Before that: 15 October 2026, and 31 August 2026, the day the alpha shipped.
 
 **Landed since:** the delta-counter fix (#529) and the news figure (#524) are in main;
 the Qwen3.8 correction (#532) is queued; and 30 of the 31 dependabot alerts were closed
 by someone else (#525), so that stops being ours.
+
+## Plan forward (10 December 2026)
+
+**Status.** A new model (Qwen4-35B-A3B, 2026-12-03) triggered a run (#303). Two tool updates on
+2026-12-08 broke the harness: cplt's gh guard (fixed in #305) and opencode v2, which removed `--pure` and
+added a host service (ported in #307). The run of 2026-12-09 is invalid and in quarantine. The run of 2026-12-10 is valid:
+Qwen4 equals optiq at 57/80 (LB 0.644), so the verdict is a provisional nav-pilot opt-in
+([report](reports/2026-12-07-qwen4/report.md), PR #310). All results from 2026-12-10 on are on opencode v2 and are not
+comparable with v1 history.
+
+**Next, in order:**
+
+1. Tonight: Qwen4 capability classes, so the opt-in manifest entry gets measured capabilities
+   (`reports/2026-12-10-qwen4-capabilities/`, a PR held for the owner's go). No inference before tonight (owner, 2026-12-10).
+2. Step 2, the nav-pilot opt-in (`navikt/copilot`, owner's go needed): a Qwen4-only mlx-lm runtime pin, a non-default
+   alpha manifest entry, and a check that old clients skip the unknown field. Plan in the PR #310 working log.
+3. [#311](https://github.com/navikt/mlx-workspace/issues/311): harness validity on v2 (#306, #308, #309). #308 blocks
+   the #285 rerun until a recorded v2 stream is a fixture.
+4. Flint 1.1 (79.6 GB download plus conversion, owner's go needed), then Qwen4 again when mlx-lm releases the
+   `qwen4_moe` alias (ml-explore/mlx-lm#2140). Inkling 2 Mini and MiniCPM5 wait on mlx-lm #2086, #2115 and #2124.
+
+The 15 October plan below stays as history. Its item 4 (the #285 rerun) is now blocked by #308.
 
 ## Plan forward (15 October 2026)
 
@@ -49,12 +71,12 @@ on main, AC, wired limit; step regex), one launcher per batch. A launcher waits 
 | # | Batch | Item | Prerequisites (owner) | GPU h | Pass / fail |
 |---|---|---|---|---|---|
 | 1 | parked | #258 DFlash probe | owner skipped the 6 h bench; MTPLX (#256) covers speed | 0 | not run |
-| 2 | 1, ready | #260 Qwen3-Coder-Next fit check | 45 GB download off-GPU, provenance checks (coordinator) | 0.5 | loads and serves 32k context under the 48 GB wired limit without swap |
+| 2 | 1, parked (OOM, PARKED.md) | #260 Qwen3-Coder-Next fit check | 45 GB download off-GPU, provenance checks (coordinator) | 0.5 | loads and serves 32k context under the 48 GB wired limit without swap |
 | 3 | 1 | #260 cheap-ops + frontier | step 2 fits | 8 | per-class verdict; runs only if it fits |
 | 4 | 2 | #256 MTP variant | MTP harness PR merged (other agent) | 6 | debug-class pass rate ≥ base at lower wall time |
 | 5 | 2 | TS F1/F2, 8-bit and OptiQ | done (#245) | 2.5 | first measurement; records a baseline, no verdict |
 | 6 | 2 | #257 Rapid-MLX vs `mlx_lm.server` | license check (coordinator) | 6 | tool-call failures lower at equal pass rate |
-| 7 | 3, blocked | Debug rungs 2-3, 8-bit + OptiQ; Sonnet 5.5 ladder (~$5) | harness-run Postgres outside the sandbox, fixtures over localhost TCP (#277; cplt#761 is open and blocked by the cplt owner, not used); #253 rung-1 filter; tracked in #278 (#263) | 6 | agents can run the tests (no `shmget` EPERM); rerun scores replace dbg2 |
+| 7 | 3, blocked | Debug rungs 2-3, 8-bit + OptiQ; Sonnet 5.5 ladder (~$5) | harness-run Postgres outside the sandbox, fixtures over localhost TCP (#277; cplt#761 was blocked by the cplt owner and is closed, not used); #253 rung-1 filter; tracked in #278 (#263) | 6 | agents can run the tests (no `shmget` EPERM); rerun scores replace dbg2 |
 
 GPU total: 29 h (21 h if #260 does not fit). Wall clock: batches 1-2 about 1.5 days with gate
 waits; batch 3 slots in once #277 lands, plus about 7 h.
