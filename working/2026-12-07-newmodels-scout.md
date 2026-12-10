@@ -68,3 +68,37 @@ Weights: `mlx-community/Qwen4-35B-A3B-4bit` @ `8f55c0174eea7d6ee46ccaefdc1b59b21
   0.6–0.8 s each.
 - Not yet measured: frontier cf/fm r1–r4, long context, multi-turn work. A smoke test is not a quality result.
 The server was stopped after the test.
+
+### Bench armed (2026-12-07 11:09)
+- #303 merged as `25230ff` after two Fable rounds (round 1: changes needed; round 2: approve on the exact head).
+  Residuals are in #304.
+- Launcher pid 1866, log `.bench-logs/qwen4.log`. It waits for the wired limit of 48 GB (`mise run vram-set 48`,
+  needs sudo, owner) and 5 min of free GPU. Then: probe, Qwen4 cf+emm, optiq cf+emm. About 8 h.
+- After the run: apply plan rule 1–3 and write the report. If the rule says opt-in, prepare the nav-pilot PR
+  (step 2, `navikt/copilot`, held for the owner).
+
+### 2026-12-09: run invalid; two client breakages
+- The run at 19:57–20:44 is invalid: 160/160 samples ended in about 5 s with 0 tool calls. cplt 2026.12.08's gh guard
+  refused to start (gh config dir writable through the bench XDG_CONFIG_HOME). Fixed in #305; quarantined;
+  follow-ups in #306.
+- The second breakage, found by a real smoke session after #305: on 2026-12-08 Homebrew replaced opencode 1.19.6 with
+  opencode-v2 2.4.6. `--pure` is gone, and sessions default to a host background service that cplt flags
+  as a sandbox escape (`--standalone` avoids it). The owner chose to port the harness to v2 (2026-12-09).
+  The port is being done on branch `fix/opencode-v2`. Results after the port are not comparable with v1 history; the
+  Qwen4/optiq pair stays comparable because both run on v2.
+
+### 2026-12-10: run valid, verdict provisional opt-in
+Qwen4 and optiq are level at 57/80 (LB 0.644) each; 0 invalid samples. See reports/2026-12-07-qwen4/report.md.
+Owner, 2026-12-10: no more inference before tonight; analyse and plan only.
+
+## Plan: step 2, nav-pilot opt-in (navikt/copilot; owner go needed before any PR)
+1. `cli/nav-pilot/internal/local/runtime.go` pins one mlx-lm (0.31.3) and mlx (0.32.0) for every model.
+   Add an optional per-model runtime: a second hashed requirements set (mlx-lm @ 7b35ab5, mlx 0.32.5), installed into
+   its own venv only when a user picks a model that declares it. Default users get no change and no download.
+2. Manifest: a `runtime` field on the Qwen4 entry, `default: false`, channel alpha. `schema_version` stays 1
+   if older clients ignore unknown fields. Check that first: an old client must skip the entry, not crash.
+3. Capability block: Qwen4 inherits nothing. It gets its own "unmeasured" block until bench-capabilities has rows.
+4. Reviews: Fable on the nav-pilot change (supply chain: unreleased mlx-lm pinned by SHA with hashes) and on the
+   manifest entry (it is a release). Språkvask for any Norwegian user text.
+5. Exit: when mlx-lm ships a release with the `qwen4_moe` alias, drop the extra runtime and move Qwen4 onto the shared pin.
+Open decisions in ~/handoff/claude-hans/USER-TODO.md.
