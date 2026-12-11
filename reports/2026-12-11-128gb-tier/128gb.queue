@@ -1,0 +1,11 @@
+# 128 GB tier standard set (plan.md here): cf and emm r1-r4, base, 5 runs, per model, ordered by fit.
+# Same set and timeouts as ../2026-12-10-flint. Run by 128gb-launcher after each model's tool-call probe parses.
+# Wired: 96 GB for the whole night. No optiq lines: its 2026-12-10 frontier files share this harness (plan.md, «Baseline»).
+#
+# part kind     classes               variant runs rungs timeout-min expected-min profile
+local  base     create-file           base    5    1-4   280         120          qwen3-coder-next-4bit
+local  base     edit-multi-mechanical base    5    1-4   190         60           qwen3-coder-next-4bit
+local  base     create-file           base    5    1-4   280         180          mistral-small-4-4bit
+local  base     edit-multi-mechanical base    5    1-4   190         90           mistral-small-4-4bit
+local  base     create-file           base    5    1-4   280         160          qwen3-coder-next-8bit
+local  base     edit-multi-mechanical base    5    1-4   190         80           qwen3-coder-next-8bit
