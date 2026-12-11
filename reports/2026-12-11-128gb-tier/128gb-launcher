@@ -165,14 +165,15 @@ for e in $MODELS; do
     { sed -n '/^#/p' "$QF"; echo "$line"; } > "$L/$N-step.queue"
     svc_down || { say "host opencode service came back before pass $i; stopping, no done marker"; exit 1; }
     say "pass $i ($m)"
+    off=$(wc -c < "$L/$N.log")
     : > "$L/$N-start-$i"   # this pass's result file is the one newer than this
     FRONTIER_MODEL="$m" NIGHT_REPORT="$R/$m-results-$i.md" .mise/tasks/ni""ght-run-3 --part local --queue "$L/$N-step.queue" < /dev/null &
     NR=$!; wait "$NR"; rc=$?; say "pass $i exited $rc"
     j=$(find bench -maxdepth 1 -name "frontier-$m-base-*.json" -newer "$L/$N-start-$i" | head -1)
-    tail -n 40 "$L/$N.log" > "$L/$N-tail"; check_pass "$L/$N-tail" "${j:-/nonexistent}"; c=$?
+    tail -c +$((off + 1)) "$L/$N.log" > "$L/$N-tail"; check_pass "$L/$N-tail" "${j:-/nonexistent}"; c=$?
     if [ "$rc" -ne 0 ] || [ "$c" != 0 ]; then
       # A pass that did not finish cleanly is not a result: quarantine it so it never pools (rule 6).
-      q=$(case "$c" in (1) echo fail;; (2) echo timeout;; (4) echo no-tool-calls;; (*) echo rc$rc;; esac)
+      q=$(case "$c" in (1) echo fail;; (2) echo timeout;; (3) echo no-result;; (4) echo no-tool-calls;; (*) echo rc$rc;; esac)
       [ -n "$j" ] && mv "$j" "bench/quarantine/$(basename "$j" .json)-$q.json" && say "moved $j to bench/quarantine (-$q)"
       say "pass $i: $q (check $c, exit $rc); $m ends here, next model"; ok=0; break
     fi
