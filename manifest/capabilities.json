@@ -176,27 +176,27 @@
       "classes": {
         "read-qa": {
           "delegate": "cloud",
-          "local": "not-yet",
+          "local": "trusted",
           "delegate_k": 0,
           "delegate_n": 0,
-          "local_k": 46,
-          "local_n": 48
+          "local_k": 36,
+          "local_n": 36
         },
         "edit-single": {
           "delegate": "trusted",
-          "local": "not-yet",
+          "local": "trusted",
           "delegate_k": 48,
           "delegate_n": 48,
-          "local_k": 9,
-          "local_n": 9
+          "local_k": 48,
+          "local_n": 48
         },
         "edit-multi-mechanical": {
           "delegate": "cloud",
-          "local": "cloud",
+          "local": "trusted",
           "delegate_k": 35,
           "delegate_n": 35,
-          "local_k": 27,
-          "local_n": 32
+          "local_k": 24,
+          "local_n": 24
         },
         "create-file": {
           "delegate": "trusted",
@@ -1054,38 +1054,34 @@
           "note": "no data"
         },
         "local": {
-          "verdict": "not-yet",
-          "k": 46,
-          "n": 48,
-          "lb": 0.904,
+          "verdict": "trusted",
+          "k": 36,
+          "n": 36,
+          "lb": 0.956,
           "bar": 0.95,
           "p_cloud": 1.0,
-          "runs": 16,
+          "runs": 12,
           "tasks": [
             "D1",
             "R2",
             "R3"
           ],
-          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq-64g temp=0.6 harness=1cb0ea736a5a",
+          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq temp=0.6 harness=a8089340aba3",
           "cost_ratios": {},
           "pooled_cost_ratio": null,
           "files": [
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-194950-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-201847-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-204838-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-211432-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-220207-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-222524-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-230345-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-233343-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-000203-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-003451-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-020705-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-023822-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-030425-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-033813-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-040619-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-044328-01.json"
+            "results-qwen3.6-35b-a3b-optiq-20261210-232703-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-233735-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-234713-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-235721-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-000724-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-001702-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-002651-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-003617-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-004625-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-005618-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-010716-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-011717-01.json"
           ]
         }
       },
@@ -1112,29 +1108,35 @@
           ]
         },
         "local": {
-          "verdict": "not-yet",
-          "k": 9,
-          "n": 9,
-          "lb": 0.846,
+          "verdict": "trusted",
+          "k": 48,
+          "n": 48,
+          "lb": 0.967,
           "bar": 0.9,
           "p_cloud": 1.0,
-          "runs": 9,
+          "runs": 12,
           "tasks": [
-            "E1"
+            "E1",
+            "E3b",
+            "O1",
+            "O2"
           ],
-          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq temp=0.6 harness=492141135fe6",
+          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq temp=0.6 harness=a8089340aba3",
           "cost_ratios": {},
           "pooled_cost_ratio": null,
           "files": [
-            "results-qwen3.6-35b-a3b-optiq-20260923-115543-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260923-115543-02.json",
-            "results-qwen3.6-35b-a3b-optiq-20260923-115543-03.json",
-            "results-qwen3.6-35b-a3b-optiq-20260923-124337-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260925-001856-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260925-003323-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260925-004823-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260925-010536-01.json",
-            "results-qwen3.6-35b-a3b-optiq-20260925-012036-01.json"
+            "results-qwen3.6-35b-a3b-optiq-20261210-232703-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-233735-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-234713-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-235721-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-000724-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-001702-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-002651-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-003617-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-004625-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-005618-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-010716-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-011717-01.json"
           ]
         }
       },
@@ -1167,37 +1169,33 @@
           ]
         },
         "local": {
-          "verdict": "cloud",
-          "k": 27,
-          "n": 32,
-          "lb": 0.745,
+          "verdict": "trusted",
+          "k": 24,
+          "n": 24,
+          "lb": 0.936,
           "bar": 0.9,
           "p_cloud": 1.0,
-          "runs": 16,
+          "runs": 12,
           "tasks": [
             "M1",
             "M2"
           ],
-          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq-64g temp=0.6 harness=1cb0ea736a5a",
+          "condition": "cheap-ops profile=qwen3.6-35b-a3b-optiq temp=0.6 harness=a8089340aba3",
           "cost_ratios": {},
           "pooled_cost_ratio": null,
           "files": [
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-194950-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-201847-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-204838-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-211432-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-220207-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-222524-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-230345-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261009-233343-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-000203-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-003451-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-020705-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-023822-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-030425-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-033813-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-040619-01.json",
-            "results-qwen3.6-35b-a3b-optiq-64g-20261010-044328-01.json"
+            "results-qwen3.6-35b-a3b-optiq-20261210-232703-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-233735-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-234713-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261210-235721-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-000724-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-001702-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-002651-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-003617-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-004625-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-005618-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-010716-01.json",
+            "results-qwen3.6-35b-a3b-optiq-20261211-011717-01.json"
           ]
         }
       },

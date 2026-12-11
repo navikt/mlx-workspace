@@ -1,0 +1,17 @@
+# Qwen4 capability classes (plan.md here): 12 cheap-ops passes (bench-models) on qwen3.6-35b-a3b-optiq,
+# the feed bench-capabilities reads for read-qa, edit-single, edit-multi-mechanical and create-file.
+# Run by qwen4-cap-launcher after its tool-call probe parses. Wired: 48 GB. Expected 12 x 25 = 300 min, timeout 70 min a pass.
+#
+# part kind classes variant runs rungs timeout-min expected-min profile
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
+local  ops  -  -  -  -  70  25  qwen3.6-35b-a3b-optiq
