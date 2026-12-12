@@ -1,0 +1,12 @@
+# launcher: night-run-3
+# wired_gb: 48
+# est_hours: 4
+# start_by: 2026-12-14
+# harness: 10ea5a3f1126
+# weights: qwen3.6-35b-a3b-8bit e06a74e6236a60c8367e1a3214e83d8b61b637b0
+# Qwen3.6 35B A3B 8bit (manifest/models.json 64 GB entry), frontier standard set: cf and emm r1-r4, base, 5 runs.
+# Same set and timeouts as reports/2026-12-12-qwen4-8bit/qwen4-8bit.queue. Plan: reports/2026-12-13-qwen36-8bit/plan.md.
+#
+# part kind     classes               variant runs rungs timeout-min expected-min profile
+local  base     create-file           base    5    1-4   280         120          qwen3.6-35b-a3b-8bit
+local  base     edit-multi-mechanical base    5    1-4   190         55           qwen3.6-35b-a3b-8bit
