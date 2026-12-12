@@ -1,6 +1,6 @@
 # Qwen3.6 35B A3B 8bit frontier, 2026-12-13
 
-Pre-registered before the first sample. Queue: `bench/queue/approved/2026-12-13-qwen36-8bit.queue`, run by the night
+Pre-registered before the first sample. Queue: `bench/queue/approved/2026-12-13-d1-qwen36-8bit.queue`, run by the night
 dispatcher on Sunday 2026-12-13 (start_by 2026-12-14). Merging the PR that adds this plan and the queue is the approval.
 
 ## What runs

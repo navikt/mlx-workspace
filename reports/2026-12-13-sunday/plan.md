@@ -1,14 +1,14 @@
 # Sunday 2026-12-13: Qwen3.6 8bit capability passes, debug ladders for Qwen3.6 8bit, Qwen4 4bit and optiq
 
 Pre-registered before the first sample. Merging the PR that adds this plan and its four queues is the approval. They
-run on the night dispatcher after `2026-12-13-qwen36-8bit.queue` (#343), in name order:
+run on the night dispatcher after `2026-12-13-d1-qwen36-8bit.queue` (#343), in name order:
 
 | Queue (`bench/queue/approved/`) | Lines | est_hours | Basis |
 |---|---|---|---|
-| `2026-12-13-z1-qwen36-8bit-ops.queue` | 12 `ops` passes, timeout 70, expect 12 min | 3 | optiq's 12 passes took 7–9 min each (`.bench-logs/optiq-cap.log`, 2026-12-10/11); this model's cheap-ops tasks took 4.7–9.2 min a pass on 2026-10-12 (`-64g` profile) against optiq's 5.8–6.7. 12 × 12 min = 2.4 h, plus probe and margin. |
-| `2026-12-13-z2-qwen36-8bit-debug.queue` | 1 `base` step, debug, rungs 1–4, 5 runs, timeout 420, expect 150 | 4 | 40 samples. Earlier debug rung-1 samples: 1.2 min mean (`qwen3.6-35b-a3b-8bit-64g`), 0.5–1.6 min (optiq). Higher rungs took 3.6–9.9 min mean on 27B models. Cap 900 s an attempt. |
-| `2026-12-13-z3-qwen4-4bit-debug.queue` | same line, `qwen4-35b-a3b-4bit` | 4 | Same basis; no earlier debug sample for this model. |
-| `2026-12-13-z4-optiq-debug.queue` | same line, `qwen3.6-35b-a3b-optiq` (the default entry) | 4 | Same basis. Its 10 earlier debug samples are rung 1 only, on an older harness. |
+| `2026-12-13-d2-qwen36-8bit-ops.queue` | 12 `ops` passes, timeout 70, expect 12 min | 3 | optiq's 12 passes took 7–9 min each (`.bench-logs/optiq-cap.log`, 2026-12-10/11); this model's cheap-ops tasks took 4.7–9.2 min a pass on 2026-10-12 (`-64g` profile) against optiq's 5.8–6.7. 12 × 12 min = 2.4 h, plus probe and margin. |
+| `2026-12-13-d3-qwen36-8bit-debug.queue` | 1 `base` step, debug, rungs 1–4, 5 runs, timeout 420, expect 150 | 4 | 40 samples. Earlier debug rung-1 samples: 1.2 min mean (`qwen3.6-35b-a3b-8bit-64g`), 0.5–1.6 min (optiq). Higher rungs took 3.6–9.9 min mean on 27B models. Cap 900 s an attempt. |
+| `2026-12-13-a1-qwen4-4bit-debug.queue` | same line, `qwen4-35b-a3b-4bit` | 4 | Same basis; no earlier debug sample for this model. |
+| `2026-12-13-c1-optiq-debug.queue` | same line, `qwen3.6-35b-a3b-optiq` (the default entry) | 4 | Same basis. Its 10 earlier debug samples are rung 1 only, on an older harness. |
 
 Common to all four: harness `10ea5a3f1126`, `start_by` 2026-12-14, wired from each profile's `gpu_wired_limit_gb`
 (48 GB, optiq 36 GB; `iogpu.wired_limit_mb` is 98304). Weights pinned to the `manifest/models.json` revision; in the
@@ -61,3 +61,7 @@ The verdict reaches capabilities only through the same separate release PR as ab
 - **Denominators.** Each report gives n per class (and per rung for debug) and in total, and lists every
   infra-invalid, discarded or quarantined sample and pass with its reason. A quarantined pass (`-user-active`,
   `-no-tool-calls`) is named, not silently dropped.
+
+## Order (owner decision 2026-12-13, before any sample)
+
+Newest models first. The queues were renamed so name order is: `a1` Qwen4 4bit debug, `b*` Nemotron (prepared; approved only on a rule-2 pass), `c1` optiq debug (the default, the baseline), then `d1`–`d3` Qwen3.6-35B-A3B-8bit (frontier, capability passes, debug), which run only if the window has time left. Renaming changes no queue content, rule or threshold.
