@@ -11,15 +11,15 @@
 # Time: optiq and Qwen4 passes took 8-11 min each (.bench-logs/optiq-cap.log, qwen4-cap.log); 12 x 11 min plus probe and gaps.
 #
 # part kind classes variant runs rungs timeout-min expected-min profile
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
-local  ops  -  -  -  -  70  25  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit

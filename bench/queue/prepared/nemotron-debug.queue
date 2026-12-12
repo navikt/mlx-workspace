@@ -5,6 +5,7 @@
 # harness: 10ea5a3f1126
 # weights: nemotron-3.5-lightning-30b-a3b-optiq-4bit 8ec4fb1863e3d8878914178a3b53e7842f3c372e
 # PREPARED, not approved. Needs a plan before approval (plan stub not written here).
+# Verdict NOT DECIDED until a cloud (Sonnet) debug pass on rungs 1-4 on 10ea5a3f1126 exists (owner decision 2026-12-13, #348).
 # Line, timeout and est_hours as #345's debug steps: 5 runs (bench-capabilities BAR min_runs 5), rungs 1-4.
 # Runs only if Nemotron passes rule 2 (owner rounds 8 and 9).
 # Debug ladder, base variant. Time: #345 budgets 4 h for this line (420 min timeout, 150 min expected).

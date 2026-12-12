@@ -5,11 +5,12 @@ runs out of approved work. When a night finishes, the next prepared queue is app
 `bench/queue/prepared/` to `bench/queue/approved/` and sets its `start_by`.
 
 Prepared queues are inert: `night-dispatch` lists only `bench/queue/approved/*.queue` on `origin/main`
-(`list_queues`, and its self-check proves a file in another folder is ignored). A prepared file also carries
+(`list_queues`: its regex anchors on `bench/queue/approved/`, so it ignores `prepared/` the same way its self-check
+shows it ignores `pending/`). A prepared file also carries
 `start_by: START_BY`, which the dispatcher refuses ("no start_by date") if a file is ever approved unedited.
 
-Sources: owner decisions rounds 7–9 (bench v3 handoff, `decisions.md`; latest round wins), `manifest/models.json`,
-`bench/frontier-summary.json`, `.mise/tasks/night-dispatch` header, the bench v3 portfolio. Hours come from the logs named
+Sources: owner decisions 2026-12-12 and 2026-12-13 (coordinator's decision log; rounds 7–9, latest wins),
+`manifest/models.json`, `bench/frontier-summary.json`, the `.mise/tasks/night-dispatch` header. Hours come from the logs named
 per item.
 
 ## The full set, per model
@@ -45,7 +46,8 @@ Order: owner's matrix (rounds 7–9), then the spikes (round 8 moved them after 
 | 8 | A-S1 Colima memory confound | optiq | spike | < 1 | 36 | after the matrix (round 8) | coordinator launcher | not preparable: no task (issue draft below) |
 | 9 | A-S2 REAL-7 fixtures, quarantined | optiq, Qwen4 4bit | spike | 6–12 | 36, 48 | after A-S1 | coordinator launcher | not preparable: no runner (issue draft below) |
 | 10 | Cloud anchor, REAL-7 | cloud | cloud | 0 | – | with A-S2; cap 700 credits (round 8) | coordinator launcher | not preparable: no runner, cost cap (issue draft below) |
-| 11 | Track B pilot validation | none (no model) | gold, no-op, wrong-fix | 0 | – | private repo only | private-repo runner | not preparable here (issue draft below) |
+| 11 | Cloud debug ladder, rungs 1–4, 40 samples | cloud (Sonnet) | cloud debug | 0 (~400–700 credits) | – | decides every new debug verdict (#348) | coordinator-armed launcher with credit stop | not preparable: night-dispatch is local-only, cost cap 0 |
+| 12 | Track B validation | – | – | 0 | – | – | outside night-dispatch | tracked privately |
 
 Hour bases:
 
@@ -53,7 +55,7 @@ Hour bases:
 - #5: optiq and Qwen4 cheap-ops passes took 8–11 min each (`.bench-logs/optiq-cap.log`, `.bench-logs/qwen4-cap.log`).
   12 × 11 min = 2.2 h, plus a probe and a minute between passes: 3 h.
 - #6: #345 budgets 4 h for the same debug line (420-min timeout, 150 min expected).
-- #8, #9: the portfolio's estimates (A-S1 < 1 h; A-S2 70 samples × 5–10 min).
+- #8, #9: the coordinator's spike estimates (A-S1 < 1 h; A-S2 70 samples × 5–10 min).
 
 Total for the prepared queues (#5–#6): 7 GPU hours, both conditional. With the spikes: 13–20 h after #1–#4.
 
@@ -62,8 +64,9 @@ Total for the prepared queues (#5–#6): 7 GPU hours, both conditional. With the
 - #5 has a plan stub (`bench/queue/prepared/nemotron-cap.plan.md`) that reuses existing rules unchanged: rule 2 of
   `reports/2026-12-12-qwen4-8bit/plan.md` as the gate, and the statistic and stopping rule of
   `reports/2026-12-10-qwen4-capabilities/plan.md`.
-- #6: **needs plan before approval.** The line matches #345 (5 runs, rungs 1–4, so `trusted` is reachable under
-  `BAR["min_runs"]` 5); the gate is Nemotron's rule-2 pass, as for #5.
+- #6: **needs plan before approval.** The line matches #345 (5 runs, rungs 1–4, so `BAR["min_runs"]` 5 is met).
+  Its verdict is **not decided** until #11 exists: there is no cloud debug data at rung 4 or on `10ea5a3f1126`
+  (owner decision 2026-12-13, #348). The gate is Nemotron's rule-2 pass, as for #5.
 
 ## Not preparable for night-dispatch
 
@@ -79,8 +82,8 @@ evaluator image, and records swap, wired limit, load and tok/s. Nothing in `.mis
 >
 > Build `.mise/tasks/spike-colima-memory` with `--self-check`: optiq server up, one fixed prompt × 5 in three
 > conditions (Colima stopped, idle, running REAL's evaluator image), recording swap, `iogpu.wired_limit_mb`, 1-min load
-> and tok/s. Output goes to `bench/quarantine/` stamped `exploration: true`. Verdict is descriptive (portfolio A-S1).
-> Under 1 GPU hour, 0 credits. Runs after the matrix (owner round 8), from a coordinator-armed launcher, not
+> and tok/s. Output goes to `bench/quarantine/` stamped `exploration: true`. Verdict is descriptive .
+> Under 1 GPU hour, 0 credits. Runs after the matrix (owner decision 2026-12-12, round 8), from a coordinator-armed launcher, not
 > night-dispatch. Stops a VM only if it started it.
 
 ### A-S2 REAL-7 fixtures and the cloud anchor
@@ -95,21 +98,13 @@ the 700 cap (round 8).
 > Runner for navikt/copilot's REAL fixtures (4 Kotlin, 3 TypeScript), pinned by SHA, no copilot change. 7 × 2 models ×
 > 5 trials = 70 samples, all written with `--exploration` to `bench/quarantine/`. Per sample: seconds, tool calls,
 > tokens_in, load, swap. Colima off during agent runs; `check.py` evaluates in a batch. Cap per sample recorded
-> (portfolio suggests 1800 s; to be fixed before the first sample). Cloud anchor: one cloud run of the same 7 fixtures,
-> about 35 samples, launcher stops at 700 credits (owner round 8). Depends: A-S0 green, A-S1 done. Coordinator-armed
+> (1800 s suggested; to be fixed before the first sample). Cloud anchor: one cloud run of the same 7 fixtures,
+> about 35 samples, launcher stops at 700 credits (owner decision 2026-12-12, round 8). Depends: A-S0 green, A-S1 done. Coordinator-armed
 > launcher; night-dispatch stays local-only with cost cap 0.
 
-### Track B pilot validation
+### Track B validation
 
-Gold, no-op and wrong-fix validation runs for the pilot tasks. Tasks, keys and gold live in the private repo only
-(owner round 4); nothing from it goes into this public repo.
-
-> **Title (in the private repo):** Track B pilot: gold / no-op / wrong-fix validation of the 9 pilot tasks
->
-> For each pilot task, run the CI-job command at the frozen SHA three ways: with the gold fix (must go green), with no
-> change (must stay red), with a known-wrong fix (must stay red). A task that fails any of the three leaves the pilot.
-> No model, 0 GPU. Install step may use the read:packages token outside cplt only (owner round 5, D6). Results stay in
-> the private repo.
+Track B validation: tracked privately; runs outside night-dispatch.
 
 ## After the matrix
 
