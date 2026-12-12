@@ -11,9 +11,11 @@
 #   - stops for this fire on ~/.bench-pause, user activity (HIDIdleTime < 10 min), low disk, or a busy
 #     GPU (queue lock, a bench, launcher, server or download process, a live pidfile, :8080, battery,
 #     load >= 6; 5 checks a minute apart);
-#   - runs night-run-3 in its own worktree (~/mlx-night, never ~/mlx-workspace) under caffeinate -i,
+#   - probes each profile once (one chat completion with tools); no parsed tool_calls skips the queue;
+#   - runs night-run-3 once per queue line in its own worktree (~/mlx-night, never ~/mlx-workspace) under caffeinate -i,
 #     with the host opencode service stopped; if the user becomes active it stops the step, moves its
-#     result files to bench/quarantine/ (-user-active) and leaves no done marker;
+#     result files to bench/quarantine/ (-user-active) and leaves no done marker; a pass whose result has
+#     no sample with a tool call is quarantined (-no-tool-calls) and ends the queue, not done;
 #   - commits on bench/night-results-<night>, pushes that branch only, opens or updates a DRAFT PR.
 #     Never pushes main, never merges, never arms auto-merge.
 # A queue is done (.bench-logs/night-dispatch-<name>.done) only when night-run-3 exited 0; it never reruns.
@@ -59,6 +61,7 @@ record() {
   case "$2" in
     0) : > "$L/$N-$1.done"; echo "$(date +%H:%M) $1: done" >> "$3" ;;
     99) echo "$(date +%H:%M) $1: stopped, user active; results quarantined, not done" >> "$3" ;;
+    4) echo "$(date +%H:%M) $1: a pass made no tool calls; quarantined, queue stopped, not done" >> "$3" ;;
     *) echo "$(date +%H:%M) $1: failed (night-run-3 exit $2); not done" >> "$3" ;;
   esac
 }
@@ -106,17 +109,82 @@ queue_check() {
   [ -n "$(hdr "$f" harness)" ] || { echo "no harness"; return 1; }
   grep -v '^#' "$f" | grep -q . || { echo "no queue lines"; return 1; }
 }
-blocker() {
-  [ -d "$L/.queue.lock" ] && { echo "queue lock held"; return; }
-  local p f; p=$(/usr/bin/pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) ")
-  [ -n "$p" ] && { echo "running: $(echo "$p" | head -1 | cut -c1-100)"; return; }
-  for f in "$L"/*.pid; do [ -f "$f" ] && p=$(tr -dc 0-9 < "$f") && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { echo "live pidfile $f"; return; }; done
-  /usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && { echo "port 8080 in use"; return; }
-  pmset -g batt | head -1 | grep -q "AC Power" || { echo "not on AC"; return; }
-  awk '{exit !($1 < 6)}' <<<"$(/usr/sbin/sysctl -n vm.loadavg | tr -d '{}')" || echo "load $(/usr/sbin/sysctl -n vm.loadavg)"
-}
-gpu_free() { local i b; for i in 1 2 3 4 5; do b=$(blocker); [ -n "$b" ] && { echo "$b"; return 1; }; [ "$i" = 5 ] || sleep 60; done; }
+# Probes for the GPU-free gate; each prints a reason when busy. --self-check replaces them one by one.
+p_lock() { [ -d "$L/.queue.lock" ] && echo "queue lock held"; }
+p_procs() { local p; p=$(/usr/bin/pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) "); [ -n "$p" ] && echo "running: $(echo "$p" | head -1 | cut -c1-100)"; }
+p_pidfile() { local f p; for f in "$L"/*.pid; do [ -f "$f" ] && p=$(tr -dc 0-9 < "$f") && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { echo "live pidfile $f"; return; }; done; }
+p_port() { /usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && echo "port 8080 in use"; }
+p_ac() { pmset -g batt | head -1 | grep -q "AC Power" || echo "not on AC"; }
+p_load() { awk '{exit !($1 < 6)}' <<<"$(/usr/sbin/sysctl -n vm.loadavg | tr -d '{}')" || echo "load $(/usr/sbin/sysctl -n vm.loadavg)"; }
+blocker() { local c b; for c in p_lock p_procs p_pidfile p_port p_ac p_load; do b=$($c); [ -n "$b" ] && { echo "$b"; return; }; done; }
+# gpu_free: 0 after five free checks a minute apart; prints the first blocker otherwise.
+gpu_free() { local i b; for i in 1 2 3 4 5; do b=$(blocker); [ -n "$b" ] && { echo "$b"; return 1; }; [ "$i" = 5 ] || sleep "${ND_GATE_SLEEP:-60}"; done; }
 harness_sha() { (cd "$WT" && python3 -c 'import importlib.machinery as m, importlib.util as u; l=m.SourceFileLoader("bf", ".mise/tasks/bench-frontier"); b=u.module_from_spec(u.spec_from_loader("bf", l)); l.exec_module(b); print(b.harness_sha(b.TASKS))' 2>/dev/null); }
+# harness_guard FILE: 0 when the worktree's harness_sha is known and is the queue's.
+harness_guard() { local h w; h=$(harness_sha) w=$(hdr "$1" harness); [ -n "$h" ] && [ "$h" = "$w" ] || { echo "harness_sha ${h:-unknown}, queue wants ${w:-?}"; return 1; }; }
+# has_tool_calls JSON: 0 when a chat response parsed tool_calls (the probe's verdict).
+has_tool_calls() { python3 -c 'import json,sys; m=json.load(open(sys.argv[1]))["choices"][0]["message"]; sys.exit(0 if m.get("tool_calls") else 1)' "$1" 2>/dev/null; }
+# pass_ok RESULT: 0 when some sample made a tool call; a pass without one measured the harness, not the model.
+pass_ok() { python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["samples"]; sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$1" 2>/dev/null; }
+# probe PROFILE: 0 = tool_calls parsed, 1 = no tool_calls, 2 = server or request error (qwen4-8bit-launcher).
+probe() {
+  local P="$L/$N-probe-$1.json" spid rc
+  MLX_ACTIVE_PROFILE="$1" PATH="$WT/.venv/bin:$PATH" .mise/tasks/server > "$L/$N-server-$1.log" 2>&1 < /dev/null &
+  spid=$!
+  .venv/bin/python -I - "$P" <<'PY'
+import json, sys, time, urllib.request
+url = "http://127.0.0.1:8080/v1/"
+end = time.time() + 300
+while True:
+    try: urllib.request.urlopen(url + "models", timeout=5); break
+    except Exception:
+        if time.time() > end: sys.exit(2)
+        time.sleep(5)
+tool = {"type": "function", "function": {"name": "read_file", "description": "Read a file",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}
+body = {"messages": [{"role": "user", "content": "Read build.gradle.kts with the tool, then stop."}],
+        "tools": [tool], "max_tokens": 2048}
+req = urllib.request.Request(url + "chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+try: json.dump(json.load(urllib.request.urlopen(req, timeout=max(30, end - time.time()))), open(sys.argv[1], "w"), indent=1)
+except Exception: sys.exit(2)
+PY
+  rc=$?
+  kill "$spid" 2>/dev/null; mise run server-stop >/dev/null 2>&1 < /dev/null; sleep "${ND_GATE_SLEEP:-10}"
+  [ "$rc" = 0 ] || return 2
+  has_tool_calls "$P"
+}
+# probe_all FILE: probes every profile in the queue; prints why and returns 1 on the first that fails.
+probe_all() {
+  local m
+  for m in $(profiles "$1"); do
+    probe "$m"; case $? in 0) ;; 1) echo "$m rejected: parser (no tool_calls, $L/$N-probe-$m.json)"; return 1 ;; *) echo "$m: probe error ($L/$N-server-$m.log)"; return 1 ;; esac
+  done
+}
+profiles() { grep -v '^#' "$1" | awk 'NF {print $NF}' | awk '!s[$0]++'; }
+# run_passes FILE NAME KEY B: one night-run-3 call per queue line. 0 all passed, 99 user active,
+# 4 a pass without tool calls, 3 no result file, else night-run-3's exit. The first bad pass is
+# quarantined and ends the queue.
+run_passes() {
+  local line i=0 m t rc j r
+  while read -r line; do
+    i=$((i + 1)) m=$(echo "$line" | awk '{print $NF}') t="$L/$N-$2.start-$i"; : > "$t"
+    { sed -n '/^#/p' "$1"; echo "$line"; } > "$L/$N-step.queue"
+    say "$2: pass $i ($m)"
+    run_step env HF_HUB_OFFLINE=1 FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1 NIGHT_REPORT="reports/night/$3-$2-$i.md" \
+      FRONTIER_MODEL="$m" .mise/tasks/ni""ght-run-3 --part local --queue "$L/$N-step.queue"
+    rc=$?
+    mise run server-stop >/dev/null 2>&1 < /dev/null
+    r=$(git branch --show-current)   # night-run-3 commits on its own bench/night3-results-* branch
+    [ "$r" != "$4" ] && git switch -q "$4" && git merge -q --ff-only "$r" && git branch -q -d "$r"
+    j=$(find bench -maxdepth 1 -name "frontier-$m-*.json" -newer "$t" | head -1)
+    if [ "$rc" = 0 ]; then
+      [ -n "$j" ] || rc=3
+      [ -n "$j" ] && ! pass_ok "$j" && rc=4
+    fi
+    case $rc in 0) continue ;; 99) quarantine "$t" user-active ;; 4) quarantine "$t" no-tool-calls ;; *) quarantine "$t" "rc$rc" ;; esac
+    return "$rc"
+  done < <(grep -v '^#' "$1" | grep .)
+}
 svc_down() { [ "$(opencode service status 2>&1)" = stopped ]; }
 notify_if_new() {
   local s; s=$(ls -t "$L"/$N-*.status 2>/dev/null | head -1)
@@ -126,7 +194,7 @@ notify_if_new() {
 }
 
 dispatch() {
-  local now key B ST q name f reason wired rc t0 r h
+  local now key B ST q name f reason wired rc
   now=${ND_NOW:-$(date +%s)}
   in_window "$now" || { notify_if_new; return 0; }
   [ -e "$PAUSE" ] && { notify_if_new; return 0; }
@@ -143,13 +211,12 @@ dispatch() {
   cd "$WT" || return 1
   if git rev-parse -q --verify "refs/heads/$B" >/dev/null; then git switch -q "$B"; else git switch -q -c "$B" origin/main; fi \
     || { say "cannot switch $WT to $B"; return 1; }
-  h=$(harness_sha)
   for q in $(pending "$REPO" origin/main); do
     name=$(basename "$q" .queue)
     f="$L/$N-$name.queue"; git -C "$REPO" show "origin/main:$q" > "$f"
     wired=$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)
     reason=$(queue_check "$f" "$(date +%s)" "$wired") || { echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"; say "$name: skipped: $reason"; continue; }
-    [ "$(hdr "$f" harness)" = "$h" ] || { echo "$(date +%H:%M) $name: skipped: harness_sha ${h:-?}, queue wants $(hdr "$f" harness)" >> "$ST"; continue; }
+    reason=$(harness_guard "$f") || { echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"; continue; }
     reason=$(weights_ok "$f") || { echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"; continue; }
     [ -e "$PAUSE" ] && { say "paused"; break; }
     [ "$(idle_s)" -ge "$START_IDLE" ] 2>/dev/null || { say "user active; stopping"; break; }
@@ -160,16 +227,14 @@ dispatch() {
       || { echo "$(date +%H:%M) $name: skipped: preflight failed ($L/$N-$name-preflight.log)" >> "$ST"; continue; }
     local svc=0
     svc_down || { svc=1; opencode service stop >/dev/null 2>&1; sleep 2; svc_down || { say "opencode service did not stop"; break; }; }
-    t0="$L/$N-$name.start"; : > "$t0"
-    echo "$(date +%H:%M) $name: started (est $(hdr "$f" est_hours) h)" >> "$ST"
-    run_step env HF_HUB_OFFLINE=1 FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1 NIGHT_REPORT="reports/night/$key-$name.md" \
-      FRONTIER_MODEL="$(grep -v '^#' "$f" | awk 'NF {print $NF; exit}')" .mise/tasks/ni""ght-run-3 --part local --queue "$f"
-    rc=$?
-    mise run server-stop >/dev/null 2>&1 < /dev/null
+    if reason=$(probe_all "$f"); then
+      echo "$(date +%H:%M) $name: started (est $(hdr "$f" est_hours) h)" >> "$ST"
+      run_passes "$f" "$name" "$key" "$B"; rc=$?
+    else
+      rc=probe; echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"
+    fi
     [ "$svc" = 1 ] && { opencode service start >/dev/null 2>&1 || say "run: opencode service start"; }
-    r=$(git branch --show-current)   # night-run-3 commits on its own bench/night3-results-* branch
-    [ "$r" != "$B" ] && git switch -q "$B" && git merge -q --ff-only "$r" && git branch -q -d "$r"
-    [ "$rc" = 99 ] && quarantine "$t0" user-active
+    [ "$rc" = probe ] && continue
     record "$name" "$rc" "$ST"
     publish "$B" "$key" "$ST"
     [ "$rc" = 99 ] && break
@@ -264,6 +329,31 @@ self_check() {
   # weights
   mkdir -p "$t/h/snapshots/aaa"; echo '{"weight_map": {"a": "s1"}}' > "$t/h/snapshots/aaa/model.safetensors.index.json"
   e 1 pin "$t/h" aaa; echo x > "$t/h/snapshots/aaa/s1"; e 0 pin "$t/h" aaa; e 1 pin "$t/h" bbb
+  # GPU-free gate: each probe alone blocks; all free passes
+  ( ND_GATE_SLEEP=0; for c in p_lock p_procs p_pidfile p_port p_ac p_load; do eval "$c() { :; }"; done
+    gpu_free >/dev/null || exit 1
+    for c in p_lock p_procs p_pidfile p_port p_ac p_load; do ( eval "$c() { echo busy-$c; }"; [ "$(gpu_free)" = "busy-$c" ] ) || exit 1; done ) || { echo "FAIL gpu_free gate"; f=1; }
+  # harness_sha guard: equal passes, different or unknown refuses
+  ( harness_sha() { echo abc; }; harness_guard "$q" ) || { echo "FAIL harness equal"; f=1; }
+  ( harness_sha() { echo abd; }; ! harness_guard "$q" >/dev/null ) || { echo "FAIL harness differs"; f=1; }
+  ( harness_sha() { :; }; sed '/harness/d' "$q" > "$t/qh"; ! harness_guard "$t/qh" >/dev/null ) || { echo "FAIL harness unknown"; f=1; }
+  # probe: parsed tool_calls only; probe_all rejects the queue on the first failing profile
+  echo '{"choices":[{"message":{"content":"x","tool_calls":[{"id":"1"}]}}]}' > "$t/p1.json"
+  echo '{"choices":[{"message":{"content":"<tool_call>read_file</tool_call>"}}]}' > "$t/p0.json"
+  e 0 has_tool_calls "$t/p1.json"; e 1 has_tool_calls "$t/p0.json"; e 1 has_tool_calls "$t/none.json"
+  printf '# x\nl a b c 1 1 1 1 m1\nl a b c 1 1 1 1 m2\n' > "$t/q3"
+  ( probe() { [ "$1" = m1 ]; }; ! probe_all "$t/q3" >/dev/null ) || { echo "FAIL probe_all accepted m2"; f=1; }
+  ( probe() { return 0; }; probe_all "$t/q3" >/dev/null ) || { echo "FAIL probe_all rejected"; f=1; }
+  # per pass: a pass with zero tool calls is quarantined, ends the queue, and is not done
+  echo '{"samples": [{"tool_calls": 2}]}' > "$t/r1.json"; echo '{"samples": [{"tool_calls": 0}, {}]}' > "$t/r0.json"
+  e 0 pass_ok "$t/r1.json"; e 1 pass_ok "$t/r0.json"
+  ( cd "$g" && mkdir -p bench/quarantine && L="$t/pl" && mkdir -p "$L" && n=0
+    R="$t"; run_step() { n=$((n + 1)); cp "$R/r$([ "$n" = 1 ] && echo 1 || echo 0).json" "bench/frontier-m$n-x.json"; }
+    printf '# x\nl a b c 1 1 1 1 m1\nl a b c 1 1 1 1 m2\nl a b c 1 1 1 1 m3\n' > "$t/q4"
+    mise() { :; }; git() { case $1 in branch) echo B ;; esac; }
+    run_passes "$t/q4" qq k B >/dev/null; rc=$?
+    [ "$rc" = 4 ] && [ "$n" = 2 ] && [ -e bench/quarantine/frontier-m2-x-no-tool-calls.json ] && [ ! -e bench/frontier-m2-x.json ] \
+      && record qq "$rc" "$t/st" && [ ! -e "$L/$N-qq.done" ] ) || { echo "FAIL zero-tool-call pass not quarantined/stopped"; f=1; }
   [ "$f" = 0 ] && echo "self-check: PASS"; return "$f"
 }
 
