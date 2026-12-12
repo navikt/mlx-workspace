@@ -57,43 +57,6 @@ OFFERED = {
         # the main agent, not from the hand-over path; the text says so.
         "expect": "Takes a scoped task from the main agent and returns in seconds. Trusted, with one retry, for a single-file edit (48 of 48 verified) and a new file (15 of 20 verified); both were measured with the model as the main agent, not on the hand-over path. Changes across several files stay on the cloud model by decision. Not trusted for answers and explanations about code, or debugging. Unreliable in long multi-turn work.",
     },
-    # Qwen3.8-27B, an 8-bit and a 4-bit build, offered on request and never as the
-    # default. People are asking for it by name, and refusing to serve a model
-    # they can download themselves in one command is not a safety measure — it
-    # just means they run it without our sampling parameters or our numbers.
-    #
-    # Both are tuned for the 36 GB wired tier (48 GB machines), measured on
-    # 2026-09-24: reports/2026-09-23-local-model-evaluation/qwen38-tuning.md.
-    # The 8-bit died with a Metal OOM at about 51k context with mlx-lm's
-    # 2048-token prefill step, so it gets 48k context, a 4k reply, a 3.25 GiB
-    # prompt cache that holds one whole session and a 512-token prefill step
-    # (38.3 GB peak at 45k; honoured only by nav-pilot with navikt/copilot#936).
-    # The 4-bit gets 64k, an 8k reply and an 8 GiB cache (37.2 GB peak at 57k).
-    # The 4-bit slot serves the OptiQ build (mixed 4/8-bit) since 2026-09-24, by
-    # the rule set before that night: it replaces the plain 4-bit if its cheap-ops
-    # pass rate is at least as high with no more loops or timeouts. It scored
-    # 18/30 with no timeouts against 11/20 with 4. The key follows the profile, so
-    # it changed too; nav-pilot selects by model id and never reads the key.
-    #
-    # What the expect text has to carry is the speed and the instability,
-    # because that is what a user cannot see for themselves in a short trial.
-    "qwen3.8-27b-optiq-4bit": {
-        "revision": "a97e1450285cb818b0572a3515f0fc59b8cd7228",
-        "default": False,
-        "role": "Opt-in alternative, slower, the more robust 4-bit build",
-        "evidence": "reports/2026-09-23-local-model-evaluation/qwen38-tuning.md#10-optiq-4bit-replaces-the-plain-4-bit",
-        # 82-88% on nuanced yes/no against 55-70% for the default:
-        # bench/decide-limits-20260925-014512.md, bench/decide-sets-20260925-225356.md.
-        "recommended_for": ["decide-nuanced"],
-        "expect": "Opt-in, never the default, and much slower: median task about 50 seconds against about 12. The OptiQ build, mixed precision: sensitive layers at 8-bit, the rest at 4-bit. More robust than the plain 4-bit it replaces: 18 of 30 cheap tasks against 11 of 20, no seven-minute timeouts against 4, and 12 of 12 Copilot sessions verified. Decodes about 15% slower, 21 tokens a second at 30k. Context is 64k with an 8k reply, and a full session measured 37.2 GB at peak.",
-    },
-    "qwen3.8-27b-8bit-mlx": {
-        "revision": "815b83c0df8ffd1d1b5244cf75fd6ef14fca9ef9",
-        "default": False,
-        "role": "Opt-in alternative, the 8-bit build, slowest here",
-        "evidence": "reports/2026-09-23-local-model-evaluation/qwen38-tuning.md",
-        "expect": "Opt-in, never the default. About ten times slower than the default per task (median 115 seconds against 12) and about 14 tokens a second; a cold 30k-token prompt takes about a minute to read, 45k about 85 seconds. Quality was level with the default, 31 of 40 against 28. Context is 48k with a 4k reply, read in 512-token steps so a long prompt fits the 36 GB wired limit. nav-pilot releases older than 2026.09.24-110317 ignore the step and can run out of memory near 48k: update first. If you want one Qwen3.8, take the 4-bit.",
-    },
     # The 64 GB tier (reports/2026-09-26-64gb-tier/plan.md): the default's weights at
     # 8-bit, for machines with 64 GB. Chosen over Occamy-1.0 4-bit on nights 64-4 and 64-5
     # (night-64-5.md, Review): better on create-file with a retry on both nights (19/24
@@ -134,8 +97,8 @@ OFFERED = {
 # downloaded, and moves to the replacement once it is. It says so once and never
 # rewrites the user's config.
 REPLACED = {
-    # qwen38-tuning.md §10: OptiQ-4bit replaced the plain 4-bit on 2026-09-24.
-    "mlx-community/Qwen3.8-27B-4bit": "qwen3.8-27b-optiq-4bit",
+    # Empty since 2026-12-12 (owner): the Qwen3.8-27B entries were withdrawn with no
+    # mapping, because a replaced id runs its old weights with the target's params.
 }
 
 # recommended_for keys nav-pilot knows (local.Recommendations in navikt/copilot).

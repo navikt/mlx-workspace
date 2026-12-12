@@ -1193,3 +1193,5 @@ Frontier standard set (create-file and edit-multi-mechanical, r1–r4, 80 sample
 128 GB-tier opt-in, not the fleet default. Mistral Small 4 4bit was rejected at the probe: the mlx-lm server returned its
 `[TOOL_CALLS]` call as plain text. Numbers, denominators and caveats:
 [reports/2026-12-11-128gb-tier/report.md](reports/2026-12-11-128gb-tier/report.md).
+
+2026-12-12: withdrew both Qwen3.8-27B opt-ins (`qwen3.8-27b-optiq-4bit`, `qwen3.8-27b-8bit-mlx`) from manifest/models.json, and the plain-4bit `replaced` mapping that pointed at the OptiQ one. Owner decision: local models are alpha, no migration. Measurements stay in manifest/capabilities.json and reports.
