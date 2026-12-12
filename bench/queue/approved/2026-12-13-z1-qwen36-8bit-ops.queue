@@ -1,0 +1,23 @@
+# launcher: night-run-3
+# wired_gb: 48
+# est_hours: 3
+# start_by: 2026-12-14
+# harness: 10ea5a3f1126
+# weights: qwen3.6-35b-a3b-8bit e06a74e6236a60c8367e1a3214e83d8b61b637b0
+# Qwen3.6 35B A3B 8bit (manifest/models.json 64 GB entry), 12 cheap-ops capability passes (bench-models), exactly as
+# reports/2026-12-10-optiq-v2-capabilities/optiq-cap.queue runs them for optiq. Runs after 2026-12-13-qwen36-8bit.queue.
+# Plan: reports/2026-12-13-sunday/plan.md.
+#
+# part kind classes variant runs rungs timeout-min expected-min profile
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
+local  ops  -  -  -  -  70  12  qwen3.6-35b-a3b-8bit
