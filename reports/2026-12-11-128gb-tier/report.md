@@ -5,6 +5,9 @@ model. Per-file reports: `qwen3-coder-next-*-results-{1..4}.md` in this director
 `mise run bench-frontier -- summary --glob <file>`; pooled bounds from `_frontier.wilson` (z = 1.2816) on the same samples.
 All six files carry `harness_sha` `10ea5a3f1126`, the value the plan fixed.
 
+**Limit.** `harness_sha` does not hash the client. The optiq baseline files record `opencode v2.4.6`; the Coder-Next
+files record `opencode v2.5.1` (field `opencode` in each result file). The comparison crosses a client version.
+
 **This tier does not serve the 48/64 GB fleet.** A verdict here is for the upper tier only. No manifest change.
 
 ## Verdicts
@@ -66,4 +69,8 @@ Facts only; no conclusion is drawn here.
   `httpx2.ReadError: [SSL] record layer failure`.
 - Even so, `~/models/mistral-small-4-4bit` exists: 62 GB, 14 safetensors shards, files dated 2026-12-11 18:59–19:00.
   `.bench-logs/128gb.log` shows `dl-convert-mistral.sh` running at 17:58 and 18:06 the same day. Where these weights came
-  from is not established.
+  from is established by `~/tmp/dl-convert-mistral.sh` and `~/tmp/dl-convert-mistral.log`: the script downloads
+  `mistralai/Mistral-Small-4-119B-2603` at revision `7ecb947` to `~/models/src/mistral-small-4`. The log has retries
+  at 2026-12-11 17:45 and 18:05, `mistral downloaded` at 18:59, 4bit conversion (4.500 bits per weight) done at 19:00,
+  and the source removed.
+- The owner deleted the 4bit build on 2026-12-12. Mistral is parked, see issue #329.
