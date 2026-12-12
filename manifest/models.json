@@ -251,5 +251,9 @@
       "min_nav_pilot": "2026.12.10-113753-c85f961"
     }
   ],
-  "replaced": {}
+  "replaced": {
+    "mlx-community/Qwen3.8-27B-4bit": "qwen3.6-35b-a3b-optiq",
+    "mlx-community/Qwen3.8-27B-OptiQ-4bit": "qwen3.6-35b-a3b-optiq",
+    "mlx-community/Qwen3.8-27B-8bit": "qwen3.6-35b-a3b-optiq"
+  }
 }
