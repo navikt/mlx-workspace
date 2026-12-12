@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template. Installed by `mise run night-dispatch -- install`, which fills in @BIN@, @HOME@, @LOGS@ and @PATH@ (absolute tool directories resolved at install, no mise shims). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>no.nav.mlx-night-dispatch</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>@BIN@</string><string>run</string></array>
+  <key>StartInterval</key><integer>1800</integer>
+  <key>RunAtLoad</key><false/>
+  <key>ProcessType</key><string>Background</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>@HOME@</string>
+    <key>PATH</key><string>@PATH@</string>
+  </dict>
+  <key>StandardOutPath</key><string>@LOGS@/night-dispatch.launchd.log</string>
+  <key>StandardErrorPath</key><string>@LOGS@/night-dispatch.launchd.log</string>
+</dict>
+</plist>
