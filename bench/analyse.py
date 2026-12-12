@@ -11,6 +11,7 @@ import itertools
 import json
 import pathlib
 import statistics as st
+import sys
 from math import comb
 
 def write_step_count_figure(rows, out="reports/figures/step-count.svg"):
@@ -84,8 +85,16 @@ def write_step_count_figure(rows, out="reports/figures/step-count.svg"):
 
 
 
+def load(path):
+    """A result file. A spike's file stamped `exploration` is never a result (AGENTS rule 6, A-P1)."""
+    d = json.load(open(path))
+    if isinstance(d, dict) and d.get("exploration"):
+        sys.exit(f"✗ {path}: exploration spike {d.get('spike')!r}, not a result; it belongs in bench/quarantine/")
+    return d
+
+
 def valid(path):
-    return [x for x in json.load(open(path))["samples"] if x.get("valid")]
+    return [x for x in load(path)["samples"] if x.get("valid")]
 
 
 def priced(samples):
@@ -204,7 +213,7 @@ def main():
 
     v = ver = 0
     for f in glob.glob("bench/hybrid-*.json") + glob.glob("bench/copilot-*.json") + glob.glob("bench/refactor-*.json") + glob.glob("bench/language-*.json"):
-        d = json.load(open(f))
+        d = load(f)
         if "samples" not in d:
             continue
         s = [x for x in d["samples"] if x.get("valid")]
@@ -213,5 +222,20 @@ def main():
     print(f"\ntotals: {v} valid, {ver} verified")
 
 
+def self_check():
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        f = pathlib.Path(t) / "hybrid-1-control.json"
+        f.write_text(json.dumps({"samples": [{"valid": True}]}))
+        assert valid(f) == [{"valid": True}]
+        f.write_text(json.dumps({"exploration": True, "spike": "s1", "samples": [{"valid": True}]}))
+        try:
+            valid(f)
+            raise AssertionError("analyse.py read an exploration-stamped file as a result")
+        except SystemExit as e:
+            assert "exploration spike 's1'" in str(e), e
+    print("✓ analyse.py self-check passed")
+
+
 if __name__ == "__main__":
-    main()
+    self_check() if "--self-check" in sys.argv[1:] else main()

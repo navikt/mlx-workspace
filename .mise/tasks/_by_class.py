@@ -146,6 +146,16 @@ def diff_ci(k1, n1, k2, n2, z=Z90):
     return d, d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2), d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2)
 
 
+def load(f):
+    """A result file's JSON. A spike's file stamped `exploration` is never a result (AGENTS rule 6,
+    A-P1), wherever it sits, so a stamped file fails the whole run instead of being skipped."""
+    d = json.loads(Path(f).read_text())
+    if isinstance(d, dict) and d.get("exploration"):
+        where = "it belongs in bench/quarantine/, never in bench/" if "quarantine" not in Path(f).parts else "quarantined"
+        raise SystemExit(f"✗ {f}: exploration spike {d.get('spike')!r}, not a result; {where}")
+    return d
+
+
 def control_for(f, d):
     """The control file a hybrid file is compared with. A tagged file names its worker
     (bench-hybrid out_path) and shares one control per tag, target and rung."""
@@ -185,7 +195,7 @@ def _cheap_ops_files():
         if f.name in INVALID_RUNS:
             continue
         try:
-            d = json.loads(f.read_text())
+            d = load(f)
         except (json.JSONDecodeError, OSError):
             continue
         if not isinstance(d, dict) or not d or not all(isinstance(v, dict) for v in d.values()):
@@ -290,7 +300,7 @@ def rows(probe=False, skip_profiles=frozenset()):
 
     dbg = BENCH / DEBUG_FILE
     if dbg.exists():
-        for tid, rec in json.loads(dbg.read_text()).items():
+        for tid, rec in load(dbg).items():
             add(classes.get(tid), OPTIQ, "local", "debug-target frontend-debug",
                 tid, _outcome(rec), f"{dbg.name}#{tid}", dbg.name, rec.get("seconds"))
 
@@ -299,7 +309,7 @@ def rows(probe=False, skip_profiles=frozenset()):
     # harness generation. Other classes still come from cheap-ops (design §7 follow-up).
     for f in sorted(BENCH.glob("frontier-*.json")):
         try:
-            d = json.loads(f.read_text())
+            d = load(f)
             m = d["meta"]
         except (json.JSONDecodeError, OSError, KeyError, TypeError):
             continue
@@ -319,7 +329,7 @@ def rows(probe=False, skip_profiles=frozenset()):
 
     # Copilot whole sessions. Copilot sends temperature 0; each sample is a run.
     for f in sorted(BENCH.glob("copilot-*-*.json")):
-        d = json.loads(f.read_text())
+        d = load(f)
         mode = {"local": "local", "cloud": "cloud"}.get(d.get("arm"))
         if not mode:
             continue
@@ -330,7 +340,7 @@ def rows(probe=False, skip_profiles=frozenset()):
 
     # opencode hybrid (delegate) and control (cloud).
     for f in sorted(BENCH.glob("hybrid-*.json")):
-        d = json.loads(f.read_text())
+        d = load(f)
         # A bench-only capabilities override is a probe's assumption about the worker:
         # its samples never count as evidence for a verdict, only for the probe tally.
         valid = [s for s in d.get("samples", []) if s.get("valid") and bool(overlay(d, s)) == probe]
@@ -378,7 +388,7 @@ def rows(probe=False, skip_profiles=frozenset()):
         # A hybrid arm that never dispatched measures nothing about delegation.
         ctrl = control_for(f, d)
         if delegated and ctrl.exists():
-            cd = json.loads(ctrl.read_text())
+            cd = load(ctrl)
             # A control run under an overlay never prices a verdict row; a probe row may use either.
             cv = [s for s in cd.get("samples", []) if s.get("valid") and (probe or not overlay(cd, s))]
             hc = st.median([s.get("cloud_cost_usd") or 0 for s in delegated])
@@ -437,7 +447,7 @@ def hybrid_md(files):
     docs = {}
     for f in map(Path, files):
         try:
-            docs[f] = json.loads(f.read_text())
+            docs[f] = load(f)
         except (OSError, ValueError):
             continue
     if not docs:
@@ -462,7 +472,7 @@ def hybrid_md(files):
         ctrl = []
         for f, d in fl:
             c = control_for(f, d)
-            cd = docs.get(c) or (json.loads(c.read_text()) if c.exists() else {})
+            cd = docs.get(c) or (load(c) if c.exists() else {})
             # As in rows(): an overlay control never prices a shipped worker's row; a probe row may use either.
             ctrl += [s for s in cd.get("samples", []) if s.get("valid") and (ovl or not overlay(cd, s))]
         hk = [o for o in map(_outcome, disp) if o is not None]
@@ -554,4 +564,12 @@ if __name__ == "__main__":
         c["samples"].append({**smp(False, 0, 9.0), "preflight": 0})
         put("hybrid-np-x-3-control.json", c)
         assert "| `w` | tasks:3 | 1/2 | 1/1 | 2/2 |" in "\n".join(hybrid_md(fs))
+        # A-P1: a stamped spike file is refused by every loader, in bench/ or not.
+        spike = put("hybrid-np-x-3-control.json", {**c, "exploration": True, "spike": "s1"})
+        for call in (lambda: load(spike), lambda: hybrid_md(fs)):
+            try:
+                call()
+                raise AssertionError("an exploration-stamped file was read as a result")
+            except SystemExit as e:
+                assert "exploration spike 's1'" in str(e) and "bench/quarantine/" in str(e), e
     print("✓ _by_class self-check passed")

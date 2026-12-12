@@ -311,9 +311,17 @@ def check_params(params: dict, key: str) -> dict:
 CAPS = ROOT / "manifest" / "capabilities.json"
 
 
+def read_caps(path=CAPS):
+    """capabilities.json, refused when built from a spike's exploration-stamped file (A-P1)."""
+    caps = json.loads(path.read_text())
+    if caps.get("exploration"):
+        sys.exit(f"✗ {path}: stamped exploration, not a result; regenerate it with `mise run bench-capabilities`")
+    return caps
+
+
 def with_capabilities(e: dict) -> dict:
     if CAPS.exists():
-        caps = json.loads(CAPS.read_text())
+        caps = read_caps()
         e["capabilities"] = caps["manifest_blocks"].get(e["model"], caps["unmeasured_block"])
     return e
 
@@ -403,6 +411,13 @@ if "--self-check" in sys.argv[1:]:
     assert refuses(runtime_params, "x", "mlx-lm-7b35ab5", {**pinned, "MLX_LM_VERSION": "0.31.3"}), "pin mismatch passed"
     assert refuses(runtime_params, "x", None, {"MLX_LM_BIN": "~/x"}), "an MLX_LM_* param would be served"
     assert with_min_version(fake("trusted"))["min_nav_pilot"] == "2026.12.10-113753-c85f961"
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        c = Path(t) / "capabilities.json"
+        c.write_text(json.dumps({"manifest_blocks": {}}))
+        assert read_caps(c) == {"manifest_blocks": {}}
+        c.write_text(json.dumps({"manifest_blocks": {}, "exploration": True}))
+        assert refuses(read_caps, c), "an exploration-stamped capabilities.json was read"
     print("\u2713 model-manifest self-check")
     sys.exit(0)
 
@@ -435,7 +450,7 @@ CLASS_WORDS = {
 
 
 def trusted_for(m: dict) -> str:
-    owner = json.loads(CAPS.read_text()).get("owner_decisions", {}).get(m["model"], {})
+    owner = read_caps().get("owner_decisions", {}).get(m["model"], {})
     out = [f"{CLASS_WORDS[c].capitalize()} ({MODE_WORDS[mode]}{'\\*' if mode == 'delegate' and c in owner else ''},"
            f" {v[mode + '_k']}/{v[mode + '_n']})"
            for c, v in m.get("capabilities", {}).get("classes", {}).items()

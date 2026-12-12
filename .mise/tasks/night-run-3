@@ -443,6 +443,17 @@ for q in "${QUEUE[@]}"; do
                    --samples "$runs" --cost-cap "$CAP_USD" --cost-ledger "$LEDGER")
               pat="hybrid*-$HYBRID_TAG*-$rungs-$variant.json" ;;
   esac
+  # A-P1: a spike's files are quarantined and stamped. Only bench-frontier run does that (it reads
+  # BENCH_EXPLORATION itself), so any other step kind would write a live result: refuse it.
+  if [ -n "${BENCH_EXPLORATION:-}" ]; then
+    case "$kind" in
+      validate) ;;
+      base|lever|cloud) pat="quarantine/${pat%.json}-exploration.json" ;;
+      *) say "  FAIL: BENCH_EXPLORATION is set and a $kind step cannot quarantine its result"
+         record "${base[@]}" start "$(date -Iseconds)" end "$(date -Iseconds)" status FAIL rc "" note "exploration: $kind step refused"
+         continue ;;
+    esac
+  fi
   [ -n "$FAKE" ] && cmd=("$NIGHT_FAKE_STEP" "$i" "$kind" "$classes" "$variant" "$LEDGER" "$prof")
 
   cfg_before=$(home_cfg)
@@ -526,7 +537,10 @@ r = subprocess.run([sys.executable, ".mise/tasks/bench-frontier", "summary", "--
 L += ["", "## Frontier", "", "From `mise run bench-frontier -- summary`. Verdicts per rung use the routing bar "
       "(design.md §4); frontier = highest rung with every rung up to it trusted / not ruled out.", "",
       r.stdout.strip() or f"(summary failed: {r.stderr.strip()[-300:]})"]
-L += replication_md([s["result"] for s in steps if s.get("result") and s.get("kind") != "hybrid"])
+if os.environ.get("BENCH_EXPLORATION"):  # A-P1: a spike is descriptive; its quarantined files never give a verdict
+    L += ["", f"Exploration spike {os.environ['BENCH_EXPLORATION']}: result files are in bench/quarantine/; no verdicts."]
+else:
+    L += replication_md([s["result"] for s in steps if s.get("result") and s.get("kind") != "hybrid"])
 from _by_class import hybrid_md
 L += hybrid_md(sorted({s["result"] for s in steps if s.get("kind") == "hybrid" and s.get("result")}))
 out.parent.mkdir(parents=True, exist_ok=True)
