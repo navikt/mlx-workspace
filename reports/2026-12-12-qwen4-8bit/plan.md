@@ -1,24 +1,31 @@
-# Qwen4 35B A3B 8bit, 2026-12-12
+# Qwen4 35B A3B 8bit and Nemotron 3.5 Lightning OptiQ 4bit, 2026-12-12
 
 Trigger: a new model (BENCHMARKING.md, «When we benchmark»). The owner approved the download of the 8bit build of
-Qwen4 35B A3B. This is step 3–4 of the new-model protocol: tool-call probe, then the frontier standard set.
+Qwen4 35B A3B, and added Nemotron 3.5 Lightning OptiQ 4bit to the same night, after Qwen4. This is step 3–4 of the
+new-model protocol for each: tool-call probe, then the frontier standard set.
 
 | Profile | Weights | Size | Wired |
 |---|---|---|---|
 | `qwen4-35b-a3b-8bit` | `mlx-community/Qwen4-35B-A3B-8bit` @ `b53e4e4ca4baad8b669c019e3d84f5235bbc3f91` | 59.9 GB | 80 GB |
+| `nemotron-3.5-lightning-30b-a3b-optiq-4bit` | `mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-OptiQ-4bit` @ `8ec4fb1863e3d8878914178a3b53e7842f3c372e` | 22.8 GB | 48 GB (existing profile) |
 
 ## Model sources
 
 - **Source.** `mlx-community`, allowed by the provenance rule (BENCHMARKING.md, «Model sources»). Downloaded into the HF
-  cache at the pinned revision; log `~/tmp/qwen4-8bit-dl.log`.
+  cache at the pinned revisions; logs `~/tmp/qwen4-8bit-dl.log` and `~/tmp/nemotron-dl.log` (queued after Qwen4's).
+  Nemotron's HF scan is clean (owner, 2026-12-12).
 - **Completeness.** The download was still running when this plan was written, so there are no shard sha256 values
-  here. The launcher waits until the log shows `exit 0` and the snapshot has its index and every shard it names,
-  present and non-empty. It refuses to run unless `refs/main` is the pinned revision, and keeps the hub offline.
+  here. Before each model the launcher waits until its log shows `exit 0` and its snapshot has its index and every
+  shard it names, present and non-empty; Nemotron is skipped if that is not true by its start-by. A model whose
+  `refs/main` is not its pinned revision is skipped. The hub stays offline.
 - **Scan.** Not rechecked in this PR. The probe is the first load.
 
 ## Runtime and profile
 
-Identical to `qwen4-35b-a3b-4bit` except the weights: the mlx-lm PR #2140 venv (`~/.local/share/mlx-lm-pr2140`, through
+**Nemotron** keeps its existing profile unchanged (main `.venv` mlx-lm, `nemotron_h`; tool parsing unverified, the probe
+checks it). Wired 48 GB, below tonight's 80.
+
+**Qwen4 8bit** is identical to `qwen4-35b-a3b-4bit` except the weights: the mlx-lm PR #2140 venv (`~/.local/share/mlx-lm-pr2140`, through
 `MLX_LM_BIN`), thinking off, temperature 0.6, top_p 0.95, top_k 20, min_p 0, 64k context, 12 GiB prompt cache.
 
 **Wired limit 80 GB.** Weights 59.9 GB. KV: 10 full-attention layers of 40 (the other 30 are linear attention with a
@@ -34,14 +41,17 @@ Fixed before the first sample. This is the same rule as [the 128 GB tier plan](.
 (create-file) and `…-053212.json` (edit-multi-mechanical), both with `harness_sha` `10ea5a3f1126`. That is also what
 `harness_sha()` returns on main at this PR, and this PR changes none of its inputs. So we do not rerun optiq. The launcher
 recomputes `harness_sha` before it runs and refuses if the value has moved; then this plan needs an optiq rerun added to
-`qwen4-8bit.queue` first. The model is compared with those two optiq files only.
+`qwen4-8bit.queue` first. Each model is compared with those two optiq files only.
+
+**Nemotron's earlier 62/80 is not comparable.** It came from an older harness generation. Tonight is the first
+measurement of Nemotron on harness `10ea5a3f1126`, and only tonight's files count for the rule.
 
 **Statistic.** Per cell (class × rung, 8 cells), k = samples with `verified && valid`, n = valid samples. A timeout
 or a crash counts as a failure. An infra-invalid sample is left out of n and reported. Pooled = the sum over the 8 cells.
 LB = the one-sided 90 % Wilson lower bound, `_frontier.wilson` (z = 1.2816), as printed by `bench-frontier summary`, which is
 the authority for these numbers.
 
-**Rules**, applied in order:
+**Rules**, applied in order, per model:
 1. **Inconclusive:** either model has a cell with n < 8, or the probe fails for an infra reason. No decision; rerun.
 2. **Provisional opt-in (alpha, not the default):** the model's pooled LB ≥ optiq's pooled LB − 0.10,
    and no cell where optiq has k ≥ 5 while the model has k ≤ 2. Next step: capability classes (protocol step 5).
@@ -55,17 +65,27 @@ No manifest change in this PR.
 
 ## Night budget
 
-The 4bit's expected step times were 140 + 95 min (../2026-12-07-qwen4). 8bit doubles the weight reads per token, so
+| Order | Expected | Worst | Starts only if |
+|---|---|---|---|
+| 1. `qwen4-35b-a3b-8bit` | 4.5 h | 7.8 h | ≤ 6 h after start |
+| 2. `nemotron-3.5-lightning-30b-a3b-optiq-4bit` (optiq-like: cf 1.7 h, emm 0.6 h) | 2.6 h | 7.8 h | ≤ 7.5 h after start |
+
+Expected tonight: both, about 7.1 h plus two 5-min probes. If Qwen4 runs long, Nemotron moves to the next night;
+rearming runs only models without a done marker (`qwen4-8bit-<model>.done`). A failure in one model does not skip the
+other.
+
+Qwen4: the 4bit's expected step times were 140 + 95 min (../2026-12-07-qwen4). 8bit doubles the weight reads per token, so
 expected 160 + 110 min, about 4.5 h plus a 5-min probe. Worst case: the timeout caps, 280 + 190 min = 7.8 h. The
 launcher starts the standard set only if at most 6 h have passed since it began.
 
 ## Standard set
 
-`qwen4-8bit.queue`: create-file r1–r4 and edit-multi-mechanical r1–r4, variant `base`, 5 runs. Local only, $0 cloud.
-Workspace: `workspaces/qwen4-35b-a3b-8bit/` (gitignored). The launcher carries over the 128 GB-tier guards: it stops the
-host opencode service, quarantines a pass that hits TIMEOUT or FAIL or makes no tool calls, and stops there.
+`qwen4-8bit.queue`: create-file r1–r4 and edit-multi-mechanical r1–r4, variant `base`, 5 runs, per model. Local only,
+$0 cloud. Workspaces: `workspaces/<profile>/` (gitignored). The launcher carries over the 128 GB-tier guards: it stops the
+host opencode service, quarantines a pass that hits TIMEOUT or FAIL or makes no tool calls, and ends that model there;
+the next model still runs.
 
-## Arm (after this PR is merged and the download is done)
+## Arm (after this PR is merged and the downloads are done, or while they finish: the launcher waits)
 
     mise run vram-set 80   # owner: needs sudo
     cp reports/2026-12-12-qwen4-8bit/qwen4-8bit-launcher ~/tmp/ && nohup bash ~/tmp/qwen4-8bit-launcher >/dev/null 2>&1 &

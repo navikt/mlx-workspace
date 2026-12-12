@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
-# qwen4-8bit: a tool-call probe, then the standard set, for Qwen4-35B-A3B 8bit (plan.md here).
-# Server: the mlx-lm PR #2140 venv (MLX_LM_BIN in the profile, built by mise run qwen4-venv), weights from the HF cache.
+# qwen4-8bit: per model a tool-call probe, then the standard set, for Qwen4-35B-A3B 8bit and then
+# Nemotron 3.5 Lightning OptiQ 4bit (plan.md here). Weights from the HF cache at pinned revisions.
+# Server: the profile's MLX_LM_BIN if set (Qwen4: the mlx-lm PR #2140 venv, mise run qwen4-venv), else the main .venv.
 # NOT ARMED by the repo. Needs this PR on main and `mise run vram-set 80` (sudo, owner). Arm it:
 #   cp reports/2026-12-12-qwen4-8bit/qwen4-8bit-launcher ~/tmp/ && nohup bash ~/tmp/qwen4-8bit-launcher >/dev/null 2>&1 &
 # Logs to .bench-logs/qwen4-8bit.log. Follows BENCHMARKING.md, "Waiting launchers":
-#   - waits for the download: ~/tmp/qwen4-8bit-dl.log shows "exit 0" and the pinned snapshot has its index and every
-#     shard it names, present and non-empty;
+#   - waits for the first model's download: its log (~/tmp/qwen4-8bit-dl.log) shows "exit 0" and the pinned snapshot
+#     has its index and every shard it names, present and non-empty; before each later model it waits for that model's
+#     download the same way, until the model's START_BY;
 #   - waits for 5 min of free GPU:
 #     no queue lock, no benchmark, night-run, model-server or mlx_lm convert or dl-convert process, nothing on :8080, AC,
 #     iogpu.wired_limit_mb at least 81920 (80 GB, the profile's gpu_wired_limit_gb), 1-min load below 6;
-#   - one instance (qwen4-8bit.pid), never twice (qwen4-8bit.done);
-#   - refuses to run unless harness_sha is the baseline's (plan.md, «Baseline»), refs/main is the pinned revision
-#     and the PR #2140 venv exists;
+#   - one instance (qwen4-8bit.pid), never twice (qwen4-8bit.done; per model qwen4-8bit-<model>.done);
+#   - refuses to run unless harness_sha is the baseline's (plan.md, «Baseline»); skips (logged) a model whose refs/main
+#     is not its pinned revision, whose MLX_LM_BIN is missing, or whose wired need is above the limit;
 #   - a 5-min probe: one chat completion with tools, response in .bench-logs/qwen4-8bit-probe-<profile>.json.
-#     No parsed tool_calls: "rejected: parser", stop. Parsed: the lines of qwen4-8bit.queue, one
+#     No parsed tool_calls: "rejected: parser", next model. Parsed: its lines of qwen4-8bit.queue, one
 #     night-run-3 call per line, a stray src/ moved to .bench-logs/ before each (#186);
-#   - a pass with TIMEOUT, FAIL or no tool calls is quarantined and ends the run, no done marker.
+#   - a pass with TIMEOUT, FAIL or no tool calls is quarantined and ends that model; the next model runs.
+#   - qwen4-8bit.done only when every model has its own done marker. Rearm next night to run the rest.
 # Gives up after 72 h. Stop it: kill <pid on the first log line>. After kill -9 or a reboot, run: opencode service start.
 set -u
 # check_pass LOG RESULT: 0 ok, 1 a step FAILed or SKIPped, 2 a step hit TIMEOUT (a truncated pass
@@ -53,11 +56,20 @@ L="$MAIN/.b""ench-logs"
 N=qwen4-8bit
 exec >> "$L/$N.log" 2>&1
 R=reports/2026-12-12-qwen4-8bit QF=reports/2026-12-12-qwen4-8bit/qwen4-8bit.queue
-# model:START_BY. START_BY = 10 h minus the expected hours (plan.md, «Night budget»).
-MODELS="qwen4-35b-a3b-8bit:6"
+# model:START_BY, in run order. START_BY = 10 h minus the expected hours (plan.md, «Night budget»).
+MODELS="qwen4-35b-a3b-8bit:6 nemotron-3.5-lightning-30b-a3b-optiq-4bit:7.5"
 NIGHT_WIRED_MB=81920 HARNESS=10ea5a3f1126   # no optiq rerun: its 2026-12-10 files share the harness (plan.md)
-REV=b53e4e4ca4baad8b669c019e3d84f5235bbc3f91 HUB="$HOME/.cache/huggingface/hub/models--mlx-community--Qwen4-35B-A3B-8bit"
-W="$HUB/snapshots/$REV" DL="$HOME/tmp/qwen4-8bit-dl.log" VENV="$HOME/.local/share/mlx-lm-pr2140/bin/mlx_lm.server"
+# src MODEL: sets HUB, REV, W (pinned snapshot) and DL (download log) for MODEL.
+src() {
+  case "$1" in
+    qwen4-35b-a3b-8bit) set -- Qwen4-35B-A3B-8bit b53e4e4ca4baad8b669c019e3d84f5235bbc3f91 qwen4-8bit-dl.log ;;
+    nemotron-3.5-lightning-30b-a3b-optiq-4bit) set -- NVIDIA-Nemotron-3.5-Lightning-30B-A3B-OptiQ-4bit 8ec4fb1863e3d8878914178a3b53e7842f3c372e nemotron-dl.log ;;
+    *) return 1 ;;
+  esac
+  HUB="$HOME/.cache/huggingface/hub/models--mlx-community--$1" REV=$2 W="$HUB/snapshots/$2" DL="$HOME/tmp/$3"
+}
+ready() { dl_done "$DL" && complete "$W"; }
+src "${MODELS%%:*}"   # the first model gates the start
 DONE="$L/$N.done" PIDF="$L/$N.pid"
 BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|mlx_lm[._]server|llama-server|ollama serve|mlx_lm convert|dl-""convert"
 GIVE_UP=$(( $(date +%s) + 259200 ))
@@ -96,10 +108,7 @@ for e in $MODELS; do m=${e%%:*}; [ -f "profiles/$m.toml" ] || { say "no profiles
 # The comparison reuses optiq's files only on the same harness generation (plan.md, «Baseline»).
 h=$(python3 -c 'import importlib.machinery as m, importlib.util as u; l=m.SourceFileLoader("bf", ".mise/tasks/bench-frontier"); b=u.module_from_spec(u.spec_from_loader("bf", l)); l.exec_module(b); print(b.harness_sha(b.TASKS))')
 [ "$h" = "$HARNESS" ] || { say "harness_sha is ${h:-?}, the baseline's is $HARNESS: needs an optiq rerun (plan.md); not running"; exit 1; }
-# The bench reads refs/main, and an online server can move it (2026-12-07). Pin it and keep the hub offline.
-[ "$(cat "$HUB/refs/main" 2>/dev/null)" = "$REV" ] || { say "refs/main at $(cat "$HUB/refs/main" 2>/dev/null), want $REV; not running"; exit 1; }
-[ -x "$VENV" ] || { say "no $VENV (mise run qwen4-venv); not running"; exit 1; }
-export HF_HUB_OFFLINE=1
+export HF_HUB_OFFLINE=1   # the bench reads refs/main and an online server can move it (2026-12-07); checked per model
 [ -x "$JDK/bin/java" ] || { say "no JDK 21 at $JDK; not running"; exit 1; }
 compgen -G "bench/frontier/validated-*.json" >/dev/null || { say "no bench/frontier/validated-*.json; not running"; exit 1; }
 unstray() { local m s; for e in $MODELS; do m=${e%%:*}; [ -e "workspaces/$m/src" ] || continue; s="$L/$N-stray-src-$(date +%H%M%S)-$m"; mv "workspaces/$m/src" "$s" && say "$1: moved stray workspaces/$m/src to $s"; done; }
@@ -156,7 +165,15 @@ for e in $MODELS; do
   m=${e%%:*} by=${e#*:}
   [ -e "$L/$N-$m.done" ] && { say "$m: done in an earlier night; skipped"; continue; }
   awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || { say "$m: past its start-by ($by h after start); next night"; continue; }
-  complete "$W" || { say "$m: $W missing or incomplete (index or shards); skipped"; continue; }
+  src "$m" || { say "$m: no source pinned in src(); skipped"; continue; }
+  until ready; do   # a later model's download may still run
+    awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || break
+    sleep 60
+  done
+  ready || { say "$m: download not done ($DL) or $W incomplete by its start-by; next night"; continue; }
+  [ "$(cat "$HUB/refs/main" 2>/dev/null)" = "$REV" ] || { say "$m: refs/main at $(cat "$HUB/refs/main" 2>/dev/null), want $REV; skipped"; continue; }
+  bin=$(sed -n 's/^MLX_LM_BIN *= *"\([^"]*\)".*/\1/p' "profiles/$m.toml"); bin=${bin/#\~/$HOME}
+  [ -z "$bin" ] || [ -x "$bin" ] || { say "$m: no $bin (MLX_LM_BIN); skipped"; continue; }
   need=$(sed -n 's/^gpu_wired_limit_gb *= *\([0-9]*\).*/\1/p' "profiles/$m.toml")
   [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge $(( ${need:-999} * 1024 )) ] 2>/dev/null || { say "$m: wired limit below its ${need:-?} GB; skipped"; continue; }
   # Per-model dry run: the queue lines for this model only.
@@ -165,8 +182,8 @@ for e in $MODELS; do
     || { say "$m: preflight failed, see $L/$N-preflight-$m.log; skipped"; continue; }
   say "$m: probe"
   probe "$m"; prc=$?
-  if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json); stopping"; break; fi
-  if [ "$prc" != 0 ]; then say "$m: probe error (see $L/$N-server-$m.log); stopping"; break; fi
+  if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json); next model"; continue; fi
+  if [ "$prc" != 0 ]; then say "$m: probe error (see $L/$N-server-$m.log); next model"; continue; fi
   say "$m: probe parsed tool_calls; running the standard set"
   ok=1
   while read -r line; do
