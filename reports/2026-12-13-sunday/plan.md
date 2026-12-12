@@ -1,6 +1,6 @@
-# Sunday 2026-12-13: Qwen3.6 8bit capability passes, debug ladders for Qwen3.6 8bit and Qwen4 4bit
+# Sunday 2026-12-13: Qwen3.6 8bit capability passes, debug ladders for Qwen3.6 8bit, Qwen4 4bit and optiq
 
-Pre-registered before the first sample. Merging the PR that adds this plan and its three queues is the approval. They
+Pre-registered before the first sample. Merging the PR that adds this plan and its four queues is the approval. They
 run on the night dispatcher after `2026-12-13-qwen36-8bit.queue` (#343), in name order:
 
 | Queue (`bench/queue/approved/`) | Lines | est_hours | Basis |
@@ -8,12 +8,13 @@ run on the night dispatcher after `2026-12-13-qwen36-8bit.queue` (#343), in name
 | `2026-12-13-z1-qwen36-8bit-ops.queue` | 12 `ops` passes, timeout 70, expect 12 min | 3 | optiq's 12 passes took 7–9 min each (`.bench-logs/optiq-cap.log`, 2026-12-10/11); this model's cheap-ops tasks took 4.7–9.2 min a pass on 2026-10-12 (`-64g` profile) against optiq's 5.8–6.7. 12 × 12 min = 2.4 h, plus probe and margin. |
 | `2026-12-13-z2-qwen36-8bit-debug.queue` | 1 `base` step, debug, rungs 1–4, 5 runs, timeout 420, expect 150 | 4 | 40 samples. Earlier debug rung-1 samples: 1.2 min mean (`qwen3.6-35b-a3b-8bit-64g`), 0.5–1.6 min (optiq). Higher rungs took 3.6–9.9 min mean on 27B models. Cap 900 s an attempt. |
 | `2026-12-13-z3-qwen4-4bit-debug.queue` | same line, `qwen4-35b-a3b-4bit` | 4 | Same basis; no earlier debug sample for this model. |
+| `2026-12-13-z4-optiq-debug.queue` | same line, `qwen3.6-35b-a3b-optiq` (the default entry) | 4 | Same basis. Its 10 earlier debug samples are rung 1 only, on an older harness. |
 
-Common to all three: harness `10ea5a3f1126`, `start_by` 2026-12-14, wired 48 GB (both profiles'
-`gpu_wired_limit_gb`; `iogpu.wired_limit_mb` is 98304). Weights pinned to the `manifest/models.json` revision; in the
+Common to all four: harness `10ea5a3f1126`, `start_by` 2026-12-14, wired from each profile's `gpu_wired_limit_gb`
+(48 GB, optiq 36 GB; `iogpu.wired_limit_mb` is 98304). Weights pinned to the `manifest/models.json` revision; in the
 local HF cache `refs/main` names it and the snapshot holds every shard its index names, none empty:
 `mlx-community/Qwen3.6-35B-A3B-8bit` @ `e06a74e6…` (8 shards), `mlx-community/Qwen4-35B-A3B-4bit` @ `8f55c017…`
-(7 shards). Sunday's window runs all day and ends Monday 07:00; a queue that no longer fits is skipped, not cut short.
+(7 shards), `mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit` @ `70a3aa32…` (6 shards). Sunday's window runs all day and ends Monday 07:00; a queue that no longer fits is skipped, not cut short.
 User activity stops a step and quarantines its results (`-user-active`) as in #343's plan.
 
 ## 1. Capability passes, Qwen3.6 8bit
@@ -24,7 +25,7 @@ Twelve `bench-models` cheap-ops passes on `qwen3.6-35b-a3b-8bit`, the lines of
 
 **Rule.** `bench-capabilities`, unchanged: one-sided 90 % Wilson LB against `BAR` (`.mise/tasks/bench-capabilities`).
 The verdicts from the newest harness generation replace older generations for this model, even where that loses a
-trusted class (owner decision, round 9). The update to `capabilities.json` and `manifest/models.json` is a separate,
+trusted class (owner decision 2026-12-13, recorded in the coordinator's decision log). The update to `capabilities.json` and `manifest/models.json` is a separate,
 reviewed release PR. Nothing is written to either automatically.
 
 ## 2. Debug class
@@ -43,7 +44,10 @@ Checked against `main` before queuing:
   (`~/.local/share/mlx-lm-pr2140/bin/mlx_lm.server`, present). The same profile ran create-file through night-run-3 on
   2026-12-10 (`.bench-logs/night3-20261210-002147/steps.jsonl`, status OK).
 
-**Rule.** The existing debug verdict rule in `bench-capabilities` `verdict()`: debug is a silent class, so the bar is
+**Same tests.** The three debug arms (Qwen3.6 8bit, Qwen4 4bit, optiq) run identical tasks, rungs and runs on the
+same harness, so every model has the same debug evidence.
+
+**Rule.** For each arm, the existing debug verdict rule in `bench-capabilities` `verdict()`: debug is a silent class, so the bar is
 `BAR["x_silent"]` (0.95) times the pooled cloud debug pass rate for the harness (or the overall cloud debug rate when
 this harness has no cloud arm), on the one-sided 90 % Wilson LB, with at least 5 runs and 2 tasks. No new threshold.
 The verdict reaches capabilities only through the same separate release PR as above.

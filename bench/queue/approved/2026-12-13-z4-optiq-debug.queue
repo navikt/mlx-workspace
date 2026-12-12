@@ -1,0 +1,12 @@
+# launcher: night-run-3
+# wired_gb: 36
+# est_hours: 4
+# start_by: 2026-12-14
+# harness: 10ea5a3f1126
+# weights: qwen3.6-35b-a3b-optiq 70a3aa32c7feef511182bf16aa332f37e8d82014
+# Qwen3.6 35B A3B OptiQ 4bit (manifest/models.json default entry), debug class: frontier debug ladder, rungs 1-4, base, 5 runs (2 tasks a rung, 40 samples),
+# the same ladder shape as the standard set. Postgres per sample is started by bench-frontier itself (PG_CLASSES).
+# Plan: reports/2026-12-13-sunday/plan.md.
+#
+# part kind     classes variant runs rungs timeout-min expected-min profile
+local  base     debug   base    5    1-4   420         150          qwen3.6-35b-a3b-optiq
