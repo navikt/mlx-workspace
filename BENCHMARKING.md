@@ -253,15 +253,20 @@ header of `.mise/tasks/night-dispatch` lists every guard.
   `iogpu.wired_limit_mb` (raising it needs sudo, so it is the owner's), that would not finish
   before the window ends, whose weights are missing or whose harness_sha differs. The reason goes
   to the night's status file.
-- **Stop it** for a night with `touch ~/.bench-pause`; remove the file to resume. A user who
-  becomes active stops the running step; its results go to `bench/quarantine/` (`-user-active`)
-  and the queue runs again on a later night.
+- **Stop it** for a night with `touch ~/.bench-pause`; remove the file to resume. The pause
+  file, a user who becomes active, and the end of the window all stop the running pass; its
+  results go to `bench/quarantine/` (`-paused`, `-user-active`, `-window-end`) and the queue
+  runs again on a later night. Each model gets a tool-call probe first, and a pass in which no
+  sample made a tool call is quarantined (`-no-tool-calls`) and ends the queue.
 - **Results** arrive as a draft PR from `bench/night-results-<date>`. Nothing is pushed to `main`
-  and nothing merges by itself. A queue gets its done marker only when `night-run-3` exits 0;
-  rename the file to run it again.
-- It runs in its own worktree, `~/mlx-night`, never in `~/mlx-workspace`. Install with
-  `mise run night-dispatch -- install`, remove with `-- uninstall`; `mise run night-status` shows
-  the latest night.
+  and nothing merges by itself. A queue gets its done marker only when every pass succeeded and
+  the push went through; a failed push is retried on the next fire. Rename the file to run it
+  again.
+- It runs in its own worktree, `~/mlx-night`, never in `~/mlx-workspace`, and runs `mise trust`
+  on it when it creates it. Install with `mise run night-dispatch -- install`, remove with
+  `-- uninstall`; `mise run night-status` shows the latest night. Install writes the absolute
+  directories of git, gh, python3, opencode, mise and caffeinate into the LaunchAgent's PATH, not
+  the mise shims, so rerun install after changing tool versions.
 
 ## Queued runs
 
