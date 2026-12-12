@@ -1400,7 +1400,8 @@ def cmd_selftest(_args):
         def row(model="m", variant="base", mode="local", cond="c1", k=28, n=40):
             return {"model": model, "variant": variant, "mode": mode, "condition": cond, "rungs": {1: {"k": k, "n": n}, 2: {"k": k + 1, "n": n}}}
         P = pooled({0: row()})
-        assert P[("m", "base", "local", "c1")][:2] == (57, 80) and round(P[("m", "base", "local", "c1")][2], 3) == 0.644, P
+        (one,) = P.values()
+        assert one[:2] == (57, 80) and round(one[2], 3) == 0.644, P
         # one guard per key part: reverting any one merges these rows into one and fails here
         for part, other in (("variant", "decompose"), ("mode", "cloud"), ("cond", "c2")):
             P = pooled({0: row(), 1: row(**{part: other})})
