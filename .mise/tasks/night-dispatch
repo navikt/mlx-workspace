@@ -17,6 +17,8 @@
 #     result files to bench/quarantine/ (-user-active) and leaves no done marker; a pass whose result has
 #     no sample with a tool call is quarantined (-no-tool-calls) and ends the queue, not done;
 #   - commits on bench/night-results-<night>, pushes that branch only, opens or updates a DRAFT PR.
+#   - a pass's result is frontier-<model>-*.json, or results-<model>-*.json for an ops step; the
+#     status (and so the PR body) records iogpu.wired_limit_mb for each queue it starts.
 #     Never pushes main, never merges, never arms auto-merge.
 # A queue is done (.bench-logs/night-dispatch-<name>.done) only when night-run-3 exited 0; it never reruns.
 # Status: .bench-logs/night-dispatch-<night>.status (shown by mise run night-status), a macOS
@@ -157,7 +159,8 @@ harness_guard() { local h w; h=$(harness_sha) w=$(hdr "$1" harness); [ -n "$h" ]
 # has_tool_calls JSON: 0 when a chat response parsed tool_calls (the probe's verdict).
 has_tool_calls() { python3 -c 'import json,sys; m=json.load(open(sys.argv[1]))["choices"][0]["message"]; sys.exit(0 if m.get("tool_calls") else 1)' "$1" 2>/dev/null; }
 # pass_ok RESULT: 0 when some sample made a tool call; a pass without one measured the harness, not the model.
-pass_ok() { python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["samples"]; sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$1" 2>/dev/null; }
+# A frontier file has a "samples" list; an ops (bench-models) results file maps task id to one sample.
+pass_ok() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d["samples"] if "samples" in d else d.values(); sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$1" 2>/dev/null; }
 # probe PROFILE: 0 = tool_calls parsed, 1 = no tool_calls, 2 = server or request error (qwen4-8bit-launcher).
 probe() {
   local P="$L/$N-probe-$1.json" spid rc
@@ -197,11 +200,11 @@ profiles() { grep -v '^#' "$1" | awk 'NF {print $NF}' | awk '!s[$0]++'; }
 # 4 a pass without tool calls, 3 no result file, else night-run-3's exit. The first bad pass is
 # quarantined and ends the queue.
 run_passes() {
-  local line i=0 m t rc j r
+  local line i=0 m t rc j r g
   while read -r line; do
     [ -e "$PAUSE" ] && return 98
     in_window "$(now_s)" || return 97
-    i=$((i + 1)) m=$(echo "$line" | awk '{print $NF}') t="$L/$N-$2.start-$i"; : > "$t"
+    i=$((i + 1)) m=$(echo "$line" | awk '{print $NF}') g=frontier t="$L/$N-$2.start-$i"; : > "$t"
     { sed -n '/^#/p' "$1"; echo "$line"; } > "$L/$N-step.queue"
     say "$2: pass $i ($m)"
     run_step env HF_HUB_OFFLINE=1 FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1 NIGHT_REPORT="reports/night/$3-$2-$i.md" \
@@ -210,7 +213,9 @@ run_passes() {
     mise run server-stop >/dev/null 2>&1 < /dev/null
     r=$(git branch --show-current)   # night-run-3 commits on its own bench/night3-results-* branch
     [ "$r" != "$4" ] && git switch -q "$4" && git merge -q --ff-only "$r" && git branch -q -d "$r"
-    j=$(find bench -maxdepth 1 -name "frontier-$m-*.json" -newer "$t" | head -1)
+    # night-run-3's result pattern per kind: an ops step (bench-models cheap-ops) writes results-*.json.
+    [ "$(echo "$line" | awk '{print $2}')" = ops ] && g=results
+    j=$(find bench -maxdepth 1 -name "$g-$m-*.json" -newer "$t" | head -1)
     if [ "$rc" = 0 ]; then
       [ -n "$j" ] || rc=3
       [ -n "$j" ] && ! pass_ok "$j" && rc=4
@@ -266,6 +271,7 @@ dispatch() {
     local svc=0
     svc_down || { svc=1; opencode service stop >/dev/null 2>&1; sleep 2; svc_down || { say "opencode service did not stop"; break; }; }
     if reason=$(probe_all "$f"); then
+      stline "$ST" "$name: iogpu.wired_limit_mb ${wired:-unknown}"
       stline "$ST" "$name: started (est $(hdr "$f" est_hours) h)"
       run_passes "$f" "$name" "$key" "$B"; rc=$?
     else
@@ -428,6 +434,16 @@ self_check() {
     run_passes "$t/q4" qq k B >/dev/null; rc=$?
     [ "$rc" = 4 ] && [ "$n" = 2 ] && [ -e bench/quarantine/frontier-m2-x-no-tool-calls.json ] && [ ! -e bench/frontier-m2-x.json ] \
       && record qq "$rc" "$t/st" && [ ! -e "$L/$N-qq.done" ] ) || { echo "FAIL zero-tool-call pass not quarantined/stopped"; f=1; }
+  # ops passes: results-*.json is the pass's result, judged by its tool calls like a frontier file
+  echo '{"R1": {"tool_calls": 1}, "R2": {"tool_calls": 0}}' > "$t/o1.json"; echo '{"R1": {"tool_calls": 0}}' > "$t/o0.json"
+  e 0 pass_ok "$t/o1.json"; e 1 pass_ok "$t/o0.json"; e 1 pass_ok "$t/none.json"
+  ( cd "$g" && mkdir -p bench/quarantine && L="$t/ol" && mkdir -p "$L" && n=0
+    R="$t"; run_step() { n=$((n + 1)); cp "$R/o$([ "$n" = 1 ] && echo 1 || echo 0).json" "bench/results-m$n-x.json"; }
+    printf '# x\nl ops - - - - 1 1 m1\nl ops - - - - 1 1 m2\nl ops - - - - 1 1 m3\n' > "$t/q5"
+    ND_NOW=$(ts '2026-12-14 22:00'); mise() { :; }; git() { case $1 in branch) echo B ;; esac; }
+    run_passes "$t/q5" oo k B >/dev/null; rc=$?
+    [ "$rc" = 4 ] && [ "$n" = 2 ] && [ -e bench/results-m1-x.json ] && [ -e bench/quarantine/results-m2-x-no-tool-calls.json ] \
+      && [ ! -e bench/results-m2-x.json ] ) || { echo "FAIL ops pass not accepted, or a bad one not quarantined"; f=1; }
   [ "$f" = 0 ] && echo "self-check: PASS"; return "$f"
 }
 
