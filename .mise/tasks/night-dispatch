@@ -154,8 +154,10 @@ blocker() { local c b; for c in p_lock p_procs p_pidfile p_port p_ac p_load; do 
 # gpu_free: 0 after five free checks a minute apart; prints the first blocker otherwise.
 gpu_free() { local i b; for i in 1 2 3 4 5; do b=$(blocker); [ -n "$b" ] && { echo "$b"; return 1; }; [ "$i" = 5 ] || sleep "$(seam "${ND_GATE_SLEEP:-}" 60)"; done; }
 harness_sha() { (cd "$WT" && python3 -c 'import importlib.machinery as m, importlib.util as u; l=m.SourceFileLoader("bf", ".mise/tasks/bench-frontier"); b=u.module_from_spec(u.spec_from_loader("bf", l)); l.exec_module(b); print(b.harness_sha(b.TASKS))' 2>/dev/null); }
-# harness_guard FILE: 0 when the worktree's harness_sha is known and is the queue's.
-harness_guard() { local h w; h=$(harness_sha) w=$(hdr "$1" harness); [ -n "$h" ] && [ "$h" = "$w" ] || { echo "harness_sha ${h:-unknown}, queue wants ${w:-?}"; return 1; }; }
+# canon SHA: the generation a harness_sha pools with, per the worktree's reviewed EQUIVALENT_HARNESS map (#336); empty on error.
+canon() { (cd "$WT/.mise/tasks" && python3 -c 'import sys, _by_class as b; print(b.EQUIVALENT_HARNESS.get(sys.argv[1], sys.argv[1]))' "$1" 2>/dev/null); }
+# harness_guard FILE: 0 when the worktree's harness_sha is known and is the queue's, or maps to it.
+harness_guard() { local h w c; h=$(harness_sha) w=$(hdr "$1" harness); [ -n "$h" ] && c=$(canon "$h") && [ -n "$c" ] && [ "$c" = "$(canon "$w")" ] || { echo "harness_sha ${h:-unknown}, queue wants ${w:-?}"; return 1; }; }
 # has_tool_calls JSON: 0 when a chat response parsed tool_calls (the probe's verdict).
 has_tool_calls() { python3 -c 'import json,sys; m=json.load(open(sys.argv[1]))["choices"][0]["message"]; sys.exit(0 if m.get("tool_calls") else 1)' "$1" 2>/dev/null; }
 # pass_ok RESULT: 0 when some sample made a tool call; a pass without one measured the harness, not the model.
@@ -414,9 +416,14 @@ self_check() {
     gpu_free >/dev/null || exit 1
     for c in p_lock p_procs p_pidfile p_port p_ac p_load; do ( eval "$c() { echo busy-$c; }"; [ "$(gpu_free)" = "busy-$c" ] ) || exit 1; done ) || { echo "FAIL gpu_free gate"; f=1; }
   # harness_sha guard: equal passes, different or unknown refuses
-  ( harness_sha() { echo abc; }; harness_guard "$q" ) || { echo "FAIL harness equal"; f=1; }
-  ( harness_sha() { echo abd; }; ! harness_guard "$q" >/dev/null ) || { echo "FAIL harness differs"; f=1; }
+  RT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)   # this checkout: harness_guard reads its map
+  ( WT=$RT; harness_sha() { echo abc; }; harness_guard "$q" ) || { echo "FAIL harness equal"; f=1; }
+  ( WT=$RT; harness_sha() { echo abd; }; ! harness_guard "$q" >/dev/null ) || { echo "FAIL harness differs"; f=1; }
   ( harness_sha() { :; }; sed '/harness/d' "$q" > "$t/qh"; ! harness_guard "$t/qh" >/dev/null ) || { echo "FAIL harness unknown"; f=1; }
+  # #336: a version in the reviewed map passes for its baseline; the real map, read from this checkout
+  sed 's/^# *harness:.*/# harness: 10ea5a3f1126/' "$q" > "$t/qm"
+  ( WT=$RT; harness_sha() { echo ea165bf1425f; }; harness_guard "$t/qm" ) || { echo "FAIL harness mapped"; f=1; }
+  ( WT=$RT; harness_sha() { echo abd; }; ! harness_guard "$t/qm" >/dev/null ) || { echo "FAIL harness unmapped"; f=1; }
   # probe: parsed tool_calls only; probe_all rejects the queue on the first failing profile
   echo '{"choices":[{"message":{"content":"x","tool_calls":[{"id":"1"}]}}]}' > "$t/p1.json"
   echo '{"choices":[{"message":{"content":"<tool_call>read_file</tool_call>"}}]}' > "$t/p0.json"

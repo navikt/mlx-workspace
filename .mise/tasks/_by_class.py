@@ -94,6 +94,13 @@ DEBUG_FILE = "results-qwen3.6-35b-a3b-optiq-debug.json"
 #   (never -0.0). Only the summary command and the selftest change; no run path does.
 #   3bb973ede870 (bench-frontier): two more statements in the selftest's Postgres negative
 #   check (#284 review). Selftest code only.
+#   ea165bf1425f (bench-frontier): #327 adds pooled() and its lines in the text summary.
+#   Summary and selftest only.
+#   e0365b42a849 (bench-frontier): #331 reads result files through load(), which refuses
+#   only files stamped `exploration`, and adds --exploration (default off) that writes the
+#   spike to bench/quarantine/. Without the flag a run is byte-for-byte the same path.
+#   62b80d948153 (bench-frontier): #337 adds standard_pooled() to summary --json. Summary
+#   and selftest only. All three pool with 10ea5a3f1126.
 EQUIVALENT_HARNESS = {"f62fbb8cbeae": "492141135fe6", "d1229ad0e89f": "492141135fe6",
                       "8d466262d110": "7a11c4a406ce", "9b8666a6c422": "0da7d95c0d44",
                       "fd07267425b2": "7a11c4a406ce", "214f6a6e1f93": "0da7d95c0d44",
@@ -101,7 +108,9 @@ EQUIVALENT_HARNESS = {"f62fbb8cbeae": "492141135fe6", "d1229ad0e89f": "492141135
                       "fb13f73def42": "3ddd8d4e1be1", "5f397a56beaa": "824f3b2ff73c",
                       "d3c9667d02f5": "824f3b2ff73c",
                       "c0c3d3ae7bb7": "824f3b2ff73c",
-                      "3bb973ede870": "824f3b2ff73c"}
+                      "3bb973ede870": "824f3b2ff73c",
+                      "ea165bf1425f": "10ea5a3f1126", "e0365b42a849": "10ea5a3f1126",
+                      "62b80d948153": "10ea5a3f1126"}
 # Local debug rows at rung 1 only (owner call, #253/#278): #250/#255 changed only the
 # cloud arm's cplt grants, and #284 (824f3b2ff73c) added harness-run Postgres. The owner
 # accepted pooling at rung 1 only: local rung-1 rows from the older generations pool
