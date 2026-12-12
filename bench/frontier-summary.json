@@ -8763,6 +8763,111 @@
    "files": [
     "frontier-qwen4-35b-a3b-8bit-base-20261212-195135.json"
    ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "qwen4-35b-a3b-8bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.948,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 43,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 51,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 49,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.718,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 71,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 2,
+    "open": 4,
+    "first_break": null
+   },
+   "fit": {
+    "d50": 49.4,
+    "d_bar": 13.0,
+    "beyond": true,
+    "a": 7.165,
+    "b": -1.274
+   },
+   "files": [
+    "frontier-qwen4-35b-a3b-8bit-base-20261212-214927.json"
+   ]
   }
  ],
  "pooled": [
