@@ -825,7 +825,7 @@ def past_frontier(cls, glob, sha):
     """The two rungs just past the base frontier: where a harness lever could move it.
     None when the class never broke (nothing to move) or has no base data."""
     files = [f for f in sorted((ROOT / "bench").glob(glob))
-             if json.loads(f.read_text())["meta"]["tasks_sha"] == sha]
+             if _by_class.load(f)["meta"]["tasks_sha"] == sha]
     rows = [r for r in summarise(files).values() if r["class"] == cls and r["mode"] == "local"]
     if not rows:
         print(f"  {cls}: no base results match {glob}; skipped")
@@ -1082,6 +1082,9 @@ def cmd_run(args):
     stamp = time.strftime("%Y%m%d-%H%M%S")
     vslug = args.variant.replace("+", "_")
     out_path = ROOT / "bench" / f"frontier-{key}-{vslug}-{stamp}.json"
+    if args.exploration:  # A-P1: a spike's file is quarantined and stamped from its first write (AGENTS rule 6)
+        out_path = ROOT / "bench" / "quarantine" / f"frontier-{key}-{vslug}-{stamp}-exploration.json"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         if not FAKE and not args.cloud:
             subprocess.run(["mise", "run", "server-stop"], cwd=str(ROOT), capture_output=True)
@@ -1107,6 +1110,8 @@ def cmd_run(args):
                 "opencode": None if FAKE else subprocess.run(["opencode", "--version"], capture_output=True,
                                                              text=True, timeout=60).stdout.strip()}
         doc_out = {"meta": meta, "samples": []}
+        if args.exploration:
+            doc_out = {"exploration": True, "spike": args.exploration, **doc_out}
         ledger = Path(args.cost_ledger) if args.cost_ledger else None
         spent = json.loads(ledger.read_text())["spent_usd"] if ledger and ledger.exists() else 0.0
         stop = None
@@ -1154,7 +1159,7 @@ def summarise(files):
     """{(class, model, variant, condition): {rungs: {r: {...}}, frontier, fit}}."""
     rows = {}
     for f in files:
-        d = json.loads(Path(f).read_text())
+        d = _by_class.load(f)
         m = d["meta"]
         params = m.get("profile_params") or {}
         sha = _by_class.EQUIVALENT_HARNESS.get(m["harness_sha"], m["harness_sha"])  # pool as bench-capabilities does (#251)
@@ -1537,6 +1542,18 @@ def cmd_selftest(_args):
         assert check() == 1
         stray.unlink()
         assert check() == 0
+        # A-P1: --exploration writes a stamped file to bench/quarantine/ only; the same file in bench/ fails the summary
+        before = set((root / "bench").glob("*.json"))
+        bf("run", "--profile", "fake", "--classes", "read-qa", "--runs", "1", "--exploration", "s1", mode="good")
+        assert set((root / "bench").glob("*.json")) == before
+        q = list((root / "bench" / "quarantine").glob("frontier-fake-base-*-exploration.json"))
+        assert len(q) == 1 and json.loads(q[0].read_text())["exploration"] is True, q
+        assert json.loads(q[0].read_text())["spike"] == "s1"
+        assert check() == 0
+        stray.write_text(q[0].read_text())
+        r = subprocess.run([sys.executable, me, "summary"], env=env, capture_output=True, text=True)
+        assert r.returncode != 0 and "exploration spike 's1'" in r.stderr, (r.returncode, r.stderr)
+        stray.unlink()
         # past-frontier picks the rungs after the base frontier; lazy base broke at rung 1
         out = bf("run", "--profile", "fake", "--classes", "edit-multi-mechanical", "--rungs", "past-frontier",
                  "--base-glob", "frontier-fake-base-*.json", "--variant", "cap900", "--runs", "1", "--dry-run")
@@ -1688,6 +1705,8 @@ def main():
     r.add_argument("--tasks", default=str(TASKS))
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--unvalidated", action="store_true")
+    r.add_argument("--exploration", metavar="SPIKE", default=os.environ.get("BENCH_EXPLORATION") or None,
+                   help="a spike, not a result: write to bench/quarantine/ stamped exploration (env BENCH_EXPLORATION)")
     s = sub.add_parser("summary", help="tables, frontiers, and --json for the capabilities feed")
     s.add_argument("--glob", default="frontier-*-*.json")
     s.add_argument("--json", action="store_true")

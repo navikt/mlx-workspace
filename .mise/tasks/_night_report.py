@@ -41,7 +41,8 @@ def replication_md(result_files, alpha=0.1, min_n=8, max_ratio=2.0):
     the lever's median wall time per sample at most max_ratio × base's."""
     arms = {}
     for f in result_files:
-        d = json.loads(Path(f).read_text())
+        from _by_class import load  # refuses a spike's exploration-stamped file (A-P1)
+        d = load(f)
         if "samples" not in d or d["meta"].get("cloud_model"):  # validation files, the cloud arm
             continue
         for s in d["samples"]:
@@ -224,6 +225,15 @@ def selftest():
     assert ops_summary({"R1": {"verified": True, "seconds": 10}, "D2": {"verified": True, "seconds": 1},
                         "E1": {"verified": False, "seconds": 30, "looped_on": "read"}}) == \
         {"verified": 1, "n": 2, "median_s": 20.0, "loops": 1}
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / "frontier-m-base-x-exploration.json"
+        f.write_text(json.dumps({"exploration": True, "spike": "s1", "meta": {}, "samples": []}))
+        try:
+            replication_md([str(f)])
+            raise AssertionError("replication_md read an exploration-stamped file")
+        except SystemExit as e:
+            assert "exploration spike 's1'" in str(e), e
     print("✓ _night_report selftest passed")
 
 

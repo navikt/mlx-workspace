@@ -377,6 +377,13 @@ def frontier_check():
             r = [x for x in B.rows().values() if x["model"] == "w"]
             assert sorted((x["class"], x["n"]) for x in r) == [("debug", 2), ("debug", 2)], r
             assert {x["condition"].split("harness=")[1][:2] for x in r} == {"h1", "h2"}, r
+            # A-P1: one stamped spike file in bench/ fails the whole build, never a silent skip.
+            (B.BENCH / "frontier-w-base-spike.json").write_text(json.dumps({**doc, "exploration": True, "spike": "s1"}))
+            try:
+                B.rows()
+                raise AssertionError("bench-capabilities read an exploration-stamped file as a result")
+            except SystemExit as e:
+                assert "exploration spike" in str(e), e
         finally:
             B.BENCH = real
 

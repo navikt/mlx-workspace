@@ -35,7 +35,8 @@ case "$b" in
       e2e) echo '{}' > "$B/np-e2e-$prof-$stamp.json" ;;
       ops) echo '{}' > "$B/results-$prof-$stamp.json" ;;
       decide) echo '{}' > "$B/decide-$classes-$prof-$stamp.json" ;;
-      base|lever) python3 - "$B/frontier-$prof-${variant//+/_}-$stamp.json" "$classes" "$variant" "$prof" <<'P'
+      base|lever) mkdir -p "$B/quarantine"  # BENCH_EXPLORATION: plays bench-frontier run --exploration
+        python3 - "$B/${BENCH_EXPLORATION:+quarantine/}frontier-$prof-${variant//+/_}-$stamp${BENCH_EXPLORATION:+-exploration}.json" "$classes" "$variant" "$prof" <<'P'
 import json, sys
 path, cls, variant, prof = sys.argv[1:]
 samples = [{"task": f"t{r}{x}", "class": cls, "family": "f", "rung": r, "d": 2 ** r, "run": k,
@@ -127,6 +128,12 @@ NIGHT_DIR="$T/night643" NIGHT_REPORT="$T/night-64-3.md" NIGHT_HYBRID_TAG=np-t-s5
   "$ROOT/.mise/tasks/night-run-3" --queue "$T/night-64-3.queue" --part hybrid > /dev/null
 
 echo
+echo "### BENCH_EXPLORATION: a base step finds its file in quarantine/, an ops step is refused (A-P1)"
+printf 'local base edit-single base 2 1-2 5 4\nlocal ops - - - - 5 4 p2\n' > "$T/night-ex.queue"
+NIGHT_DIR="$T/nightex" NIGHT_REPORT="$T/night-ex.md" PLAN="" SET_BATTERY="" BENCH_EXPLORATION=s1 \
+  "$ROOT/.mise/tasks/night-run-3" --queue "$T/night-ex.queue" > /dev/null
+
+echo
 echo "### workspace-clean preflight check (25 Sep: stray .git/.git2 passed preflight, failed every step)"
 mkdir -p "$T/workspaces/dirty/kotlin" "$T/workspaces/dirty/.git" "$T/workspaces/dirty/.git2" "$T/workspaces/clean/kotlin"
 mkdir -p "$T/workspaces/cpltempty/kotlin" "$T/workspaces/cpltempty/.claude" "$T/workspaces/cpltempty/.pi"
@@ -169,6 +176,8 @@ check "hybrid steps found their own files, one per worker" \
   '[ "$(python3 -c "import json,sys; print(\" \".join(r[\"status\"] + \":\" + r[\"profile\"] + \":\" + r[\"result\"].split(\"/\")[-1] for r in map(json.loads, open(sys.argv[1]))))" "$T/night643/steps.jsonl")" = "OK:p1:hybrid-np-t-s5-3-control.json OK:p1:hybrid-np-t-s5-p1-3-hybrid.json OK:p2:hybrid-np-t-s5-p2-3-hybrid.json" ]'
 check "hybrid report: a row per worker against the shared control, spend from the ledger" \
   'grep -q "^| \`p1\` | tasks:3 | 1/1 | 1/1 | 1/1 |" "$T/night-64-3.md" && grep -q "^| \`p2\` |" "$T/night-64-3.md" && grep -q "Cloud spend: \$0.6" "$T/night-64-3.md"'
+check "exploration: base result found in quarantine/, ops step refused and never run (A-P1)" \
+  '[ "$(python3 -c "import json,sys; print(\" \".join(r[\"kind\"] + \"=\" + r[\"status\"] + \":\" + (r.get(\"result\") or \"-\").split(\"bench/\")[-1] for r in map(json.loads, open(sys.argv[1]))))" "$T/nightex/steps.jsonl")" = "base=OK:$(cd "$T/bench/quarantine" && ls frontier-m-base-*-exploration.json | sed "s|^|quarantine/|") ops=FAIL:-" ] && grep -q "Exploration spike s1" "$T/night-ex.md"'
 check "report names both profiles" 'grep -q "Local model(s) \`p1\`, \`p2\`" "$T/night-64.md"'
 check "would commit the report and the result files" 'grep -q "(fake) would commit.*frontier-m-base" "$T/night/night.log"'
 check "workspace-clean: dirty workspace fails, names both stray dirs and the rm command" \
