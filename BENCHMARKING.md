@@ -237,6 +237,32 @@ waits for a free GPU and then runs a queue. The rules for a new launcher:
 
 `reports/2026-10-12-open-questions/oq-launcher` follows these rules.
 
+## Night dispatcher
+
+`mise run night-dispatch` runs approved queues on its own, so no launcher needs arming. A
+LaunchAgent (`launchd/no.nav.mlx-night-dispatch.plist`) calls it every 30 minutes; it acts only
+in the window, Monday to Friday 21:00-07:00 and all of Saturday and Sunday (Europe/Oslo). The
+header of `.mise/tasks/night-dispatch` lists every guard.
+
+- **Approve a queue** with a PR that adds `bench/queue/approved/<NN-name>.queue`. Only files
+  merged to `main` run, in name order. The header names `launcher: night-run-3`, `wired_gb`,
+  `est_hours`, `start_by` (a date), `harness` (the harness_sha) and one
+  `weights: <profile> <revision>` line per profile; the body is `night-run-3` queue lines with
+  the profile in the 9th column.
+- **Skipped, not waited for:** a queue that needs more wired memory than
+  `iogpu.wired_limit_mb` (raising it needs sudo, so it is the owner's), that would not finish
+  before the window ends, whose weights are missing or whose harness_sha differs. The reason goes
+  to the night's status file.
+- **Stop it** for a night with `touch ~/.bench-pause`; remove the file to resume. A user who
+  becomes active stops the running step; its results go to `bench/quarantine/` (`-user-active`)
+  and the queue runs again on a later night.
+- **Results** arrive as a draft PR from `bench/night-results-<date>`. Nothing is pushed to `main`
+  and nothing merges by itself. A queue gets its done marker only when `night-run-3` exits 0;
+  rename the file to run it again.
+- It runs in its own worktree, `~/mlx-night`, never in `~/mlx-workspace`. Install with
+  `mise run night-dispatch -- install`, remove with `-- uninstall`; `mise run night-status` shows
+  the latest night.
+
 ## Queued runs
 
 - **Every queued run names the decision it gates.** The plan says which shipped setting, model

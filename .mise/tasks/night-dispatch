@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# mise description="Night dispatcher: runs approved queues (bench/queue/approved/ on origin/main) in the night window. Usage: mise run night-dispatch [-- status | run | install | uninstall | --self-check]"
+#
+# launchd (launchd/no.nav.mlx-night-dispatch.plist) calls `run` every 30 min. `run` does nothing outside
+# the window (Mon-Fri 21:00-07:00, Sat-Sun all day, Europe/Oslo) except the morning notification.
+# Inside it, for each bench/queue/approved/*.queue on origin/main, in name order, with no done marker:
+#   - skips and reports the queue when its header is incomplete, its launcher is not night-run-3, its
+#     start_by date has passed, its wired_gb is above iogpu.wired_limit_mb (no sudo here), it would not
+#     finish before the window ends (est_hours), harness_sha differs, or a model's pinned weights are
+#     missing or incomplete, or night-run-3 --dry-run fails;
+#   - stops for this fire on ~/.bench-pause, user activity (HIDIdleTime < 10 min), low disk, or a busy
+#     GPU (queue lock, a bench, launcher, server or download process, a live pidfile, :8080, battery,
+#     load >= 6; 5 checks a minute apart);
+#   - runs night-run-3 in its own worktree (~/mlx-night, never ~/mlx-workspace) under caffeinate -i,
+#     with the host opencode service stopped; if the user becomes active it stops the step, moves its
+#     result files to bench/quarantine/ (-user-active) and leaves no done marker;
+#   - commits on bench/night-results-<night>, pushes that branch only, opens or updates a DRAFT PR.
+#     Never pushes main, never merges, never arms auto-merge.
+# A queue is done (.bench-logs/night-dispatch-<name>.done) only when night-run-3 exited 0; it never reruns.
+# Status: .bench-logs/night-dispatch-<night>.status (shown by mise run night-status), a macOS
+# notification once per new status when no queue runs. Log: .bench-logs/night-dispatch.log.
+#
+# Queue file (approve by a PR that adds it to bench/queue/approved/; BENCHMARKING.md, «Night dispatcher»):
+#   # launcher: night-run-3
+#   # wired_gb: 80
+#   # est_hours: 6.5
+#   # start_by: 2026-12-31            (date: not started after this day)
+#   # harness: 10ea5a3f1126           (harness_sha the results must share)
+#   # weights: <profile> <revision>   (one line per profile in the queue)
+#   local base create-file base 5 1-4 280 160 <profile>
+set -u
+REPO=${ND_REPO:-$HOME/mlx-workspace}
+WT=${ND_WT:-$HOME/mlx-night}
+L=${ND_LOGS:-$REPO/.bench-logs}
+PAUSE=${ND_PAUSE:-$HOME/.bench-pause}
+N=night-dispatch
+LABEL=no.nav.mlx-night-dispatch
+START_IDLE=600 ACTIVE_IDLE=120 MIN_FREE_GB=50
+BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|-laun""cher|mlx_lm[._]server|llama-server|ollama serve|mlx_lm convert|dl-""convert|hf down""load"
+
+say() { echo "[$(date '+%F %T')] $N: $*"; }
+fmt() { TZ=Europe/Oslo date -d "@$1" "$2" 2>/dev/null || TZ=Europe/Oslo date -r "$1" "$2"; }
+# in_window EPOCH: 0 on Sat/Sun, or Mon-Fri from 21:00 to 07:00 (Oslo).
+in_window() { local d h; d=$(fmt "$1" +%u) h=$((10#$(fmt "$1" +%H))); [ "$d" -ge 6 ] || [ "$h" -ge 21 ] || [ "$h" -lt 7 ]; }
+# window_end EPOCH: the first full hour after EPOCH outside the window.
+window_end() { local t=$(( $1 - $1 % 3600 )) i; for i in $(seq 80); do t=$((t + 3600)); in_window "$t" || break; done; echo "$t"; }
+# fits EPOCH HOURS: 0 when HOURS from EPOCH ends by the window's end.
+fits() { awk -v n="$1" -v h="$2" -v e="$(window_end "$1")" 'BEGIN{exit !(h > 0 && n + h * 3600 <= e)}'; }
+night_key() { fmt $(( $1 - 25200 )) +%F; }
+# wired_ok NEED_GB LIMIT_MB
+wired_ok() { [ -n "$1" ] && [ "$2" -ge $(( $1 * 1024 )) ] 2>/dev/null; }
+# list_queues GITDIR REF: approved queue paths on REF, nothing else.
+list_queues() { git -C "$1" ls-tree --name-only "$2" bench/queue/approved/ 2>/dev/null | grep -E '^bench/queue/approved/[A-Za-z0-9._-]+\.queue$' | sort; }
+hdr() { sed -n "s/^# *$2: *//p" "$1" | head -1 | awk '{print $1}'; }
+# pending GITDIR REF: approved queues without a done marker.
+pending() { local q; for q in $(list_queues "$1" "$2"); do [ -e "$L/$N-$(basename "$q" .queue).done" ] || echo "$q"; done; }
+# record NAME RC STATUS: the done marker only on exit 0; 99 = stopped for user activity.
+record() {
+  case "$2" in
+    0) : > "$L/$N-$1.done"; echo "$(date +%H:%M) $1: done" >> "$3" ;;
+    99) echo "$(date +%H:%M) $1: stopped, user active; results quarantined, not done" >> "$3" ;;
+    *) echo "$(date +%H:%M) $1: failed (night-run-3 exit $2); not done" >> "$3" ;;
+  esac
+}
+# push_ok BRANCH: only results branches may be pushed.
+push_ok() { [[ "$1" =~ ^bench/night-results-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; }
+idle_s() { if [ -n "${ND_IDLE_CMD:-}" ]; then eval "$ND_IDLE_CMD"; else ioreg -c IOHIDSystem | awk '/HIDIdleTime/ {print int($NF / 1000000000); exit}'; fi; }
+# lock DIR: 0 when this process holds DIR; a dead holder's lock is taken over.
+lock() {
+  mkdir "$1" 2>/dev/null && { echo $$ > "$1/pid"; return 0; }
+  local p; p=$(cat "$1/pid" 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && return 1
+  rm -rf "$1"; mkdir "$1" 2>/dev/null && echo $$ > "$1/pid"
+}
+# complete DIR: 0 when DIR has an index and every shard it names is present and non-empty.
+complete() {
+  python3 -c 'import json,os,sys; d=sys.argv[1]; w=set(json.load(open(os.path.join(d,"model.safetensors.index.json")))["weight_map"].values()); sys.exit(0 if w and all(os.path.getsize(os.path.join(d,f)) > 0 for f in w) else 1)' "$1" 2>/dev/null
+}
+# pin HUB REV: 0 when HUB/refs/main is REV; an absent refs/main is written when that snapshot is complete.
+pin() {
+  if [ -e "$1/refs/main" ]; then [ "$(cat "$1/refs/main")" = "$2" ]; return; fi
+  complete "$1/snapshots/$2" || return 1
+  mkdir -p "$1/refs" && printf '%s' "$2" > "$1/refs/main"
+}
+# run_step CMD...: runs CMD under caffeinate -i; returns 99 after stopping it when the user becomes active.
+run_step() {
+  "$@" < /dev/null & local p=$! c=""
+  command -v caffeinate >/dev/null && { caffeinate -i -w "$p" & c=$!; }
+  while kill -0 "$p" 2>/dev/null; do
+    sleep "${ND_POLL:-30}"
+    if [ "$(idle_s)" -lt "$ACTIVE_IDLE" ] 2>/dev/null && kill -0 "$p" 2>/dev/null; then
+      kill -TERM "$p" 2>/dev/null; wait "$p" 2>/dev/null; [ -n "$c" ] && kill "$c" 2>/dev/null; return 99
+    fi
+  done
+  wait "$p"; local rc=$?; [ -n "$c" ] && kill "$c" 2>/dev/null; return "$rc"
+}
+# queue_check FILE NOW WIRED_MB: prints why FILE must be skipped and returns 1, else 0.
+queue_check() {
+  local f=$1 lc w e s
+  lc=$(hdr "$f" launcher) w=$(hdr "$f" wired_gb) e=$(hdr "$f" est_hours) s=$(hdr "$f" start_by)
+  [ "$lc" = night-run-3 ] || { echo "launcher '${lc:-?}' not supported (night-run-3 only)"; return 1; }
+  [[ "$s" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "no start_by date"; return 1; }
+  [[ "$(fmt "$2" +%F)" > "$s" ]] && { echo "start_by $s has passed"; return 1; }
+  wired_ok "$w" "$3" || { echo "needs ${w:-?} GB wired, limit is $3 MB (owner: mise run vram-set)"; return 1; }
+  fits "$2" "${e:-0}" || { echo "est_hours ${e:-?} does not fit before $(fmt "$(window_end "$2")" '+%a %H:%M')"; return 1; }
+  [ -n "$(hdr "$f" harness)" ] || { echo "no harness"; return 1; }
+  grep -v '^#' "$f" | grep -q . || { echo "no queue lines"; return 1; }
+}
+blocker() {
+  [ -d "$L/.queue.lock" ] && { echo "queue lock held"; return; }
+  local p f; p=$(/usr/bin/pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) ")
+  [ -n "$p" ] && { echo "running: $(echo "$p" | head -1 | cut -c1-100)"; return; }
+  for f in "$L"/*.pid; do [ -f "$f" ] && p=$(tr -dc 0-9 < "$f") && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { echo "live pidfile $f"; return; }; done
+  /usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && { echo "port 8080 in use"; return; }
+  pmset -g batt | head -1 | grep -q "AC Power" || { echo "not on AC"; return; }
+  awk '{exit !($1 < 6)}' <<<"$(/usr/sbin/sysctl -n vm.loadavg | tr -d '{}')" || echo "load $(/usr/sbin/sysctl -n vm.loadavg)"
+}
+gpu_free() { local i b; for i in 1 2 3 4 5; do b=$(blocker); [ -n "$b" ] && { echo "$b"; return 1; }; [ "$i" = 5 ] || sleep 60; done; }
+harness_sha() { (cd "$WT" && python3 -c 'import importlib.machinery as m, importlib.util as u; l=m.SourceFileLoader("bf", ".mise/tasks/bench-frontier"); b=u.module_from_spec(u.spec_from_loader("bf", l)); l.exec_module(b); print(b.harness_sha(b.TASKS))' 2>/dev/null); }
+svc_down() { [ "$(opencode service status 2>&1)" = stopped ]; }
+notify_if_new() {
+  local s; s=$(ls -t "$L"/$N-*.status 2>/dev/null | head -1)
+  [ -n "$s" ] && [ "$s" -nt "${s%.status}.notified" ] || return 0
+  osascript -e "display notification \"$(tail -3 "$s" | tr '"\n' "' " | cut -c1-200)\" with title \"Night bench $(basename "$s" .status | sed "s/^$N-//")\"" 2>/dev/null
+  touch "${s%.status}.notified"
+}
+
+dispatch() {
+  local now key B ST q name f reason wired rc t0 r h
+  now=${ND_NOW:-$(date +%s)}
+  in_window "$now" || { notify_if_new; return 0; }
+  [ -e "$PAUSE" ] && { notify_if_new; return 0; }
+  mkdir -p "$L"; lock "$L/$N.lock" || return 0
+  trap 'rm -rf "$L/$N.lock"' EXIT
+  exec >> "$L/$N.log" 2>&1
+  [ "$(idle_s)" -ge "$START_IDLE" ] 2>/dev/null || { say "user active; nothing started"; return 0; }
+  git -C "$REPO" fetch -q origin main || { say "git fetch failed"; return 1; }
+  if [ ! -d "$WT" ]; then
+    git -C "$REPO" worktree add -q --detach "$WT" origin/main || { say "worktree add failed"; return 1; }
+    ln -s "$REPO/.venv" "$WT/.venv"; rm -rf "$WT/.bench-logs"; ln -s "$L" "$WT/.bench-logs"
+  fi
+  key=$(night_key "$now") B=bench/night-results-$key ST="$L/$N-$key.status"
+  cd "$WT" || return 1
+  if git rev-parse -q --verify "refs/heads/$B" >/dev/null; then git switch -q "$B"; else git switch -q -c "$B" origin/main; fi \
+    || { say "cannot switch $WT to $B"; return 1; }
+  h=$(harness_sha)
+  for q in $(pending "$REPO" origin/main); do
+    name=$(basename "$q" .queue)
+    f="$L/$N-$name.queue"; git -C "$REPO" show "origin/main:$q" > "$f"
+    wired=$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)
+    reason=$(queue_check "$f" "$(date +%s)" "$wired") || { echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"; say "$name: skipped: $reason"; continue; }
+    [ "$(hdr "$f" harness)" = "$h" ] || { echo "$(date +%H:%M) $name: skipped: harness_sha ${h:-?}, queue wants $(hdr "$f" harness)" >> "$ST"; continue; }
+    reason=$(weights_ok "$f") || { echo "$(date +%H:%M) $name: skipped: $reason" >> "$ST"; continue; }
+    [ -e "$PAUSE" ] && { say "paused"; break; }
+    [ "$(idle_s)" -ge "$START_IDLE" ] 2>/dev/null || { say "user active; stopping"; break; }
+    [ "$(df -g "$HOME" | awk 'NR==2 {print $4}')" -ge "$MIN_FREE_GB" ] || { echo "$(date +%H:%M) $name: waiting: disk below $MIN_FREE_GB GB free" >> "$ST"; break; }
+    reason=$(gpu_free) || { say "$name: waiting: $reason"; break; }
+    prep_ws "$f"
+    HF_HUB_OFFLINE=1 .mise/tasks/ni""ght-run-3 --dry-run --part local --queue "$f" > "$L/$N-$name-preflight.log" 2>&1 \
+      || { echo "$(date +%H:%M) $name: skipped: preflight failed ($L/$N-$name-preflight.log)" >> "$ST"; continue; }
+    local svc=0
+    svc_down || { svc=1; opencode service stop >/dev/null 2>&1; sleep 2; svc_down || { say "opencode service did not stop"; break; }; }
+    t0="$L/$N-$name.start"; : > "$t0"
+    echo "$(date +%H:%M) $name: started (est $(hdr "$f" est_hours) h)" >> "$ST"
+    run_step env HF_HUB_OFFLINE=1 FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1 NIGHT_REPORT="reports/night/$key-$name.md" \
+      FRONTIER_MODEL="$(grep -v '^#' "$f" | awk 'NF {print $NF; exit}')" .mise/tasks/ni""ght-run-3 --part local --queue "$f"
+    rc=$?
+    mise run server-stop >/dev/null 2>&1 < /dev/null
+    [ "$svc" = 1 ] && { opencode service start >/dev/null 2>&1 || say "run: opencode service start"; }
+    r=$(git branch --show-current)   # night-run-3 commits on its own bench/night3-results-* branch
+    [ "$r" != "$B" ] && git switch -q "$B" && git merge -q --ff-only "$r" && git branch -q -d "$r"
+    [ "$rc" = 99 ] && quarantine "$t0" user-active
+    record "$name" "$rc" "$ST"
+    publish "$B" "$key" "$ST"
+    [ "$rc" = 99 ] && break
+  done
+  notify_if_new
+}
+# weights_ok FILE: each profile in the queue has a weights line and a complete pinned snapshot.
+weights_ok() {
+  local p rev repo hub
+  for p in $(grep -v '^#' "$1" | awk 'NF {print $NF}' | sort -u); do
+    rev=$(sed -n "s/^# *weights: *$p  *\([0-9a-f]*\).*/\1/p" "$1" | head -1)
+    [ -n "$rev" ] || { echo "no weights line for $p"; return 1; }
+    [ -f "profiles/$p.toml" ] || { echo "no profiles/$p.toml"; return 1; }
+    repo=$(sed -n 's/^MLX_MODEL *= *"\([^"]*\)".*/\1/p' "profiles/$p.toml")
+    hub="$HOME/.cache/huggingface/hub/models--${repo//\//--}"
+    complete "$hub/snapshots/$rev" || { echo "$p: weights $rev missing or incomplete"; return 1; }
+    pin "$hub" "$rev" || { echo "$p: refs/main is not $rev"; return 1; }
+  done
+}
+# prep_ws FILE: the worktree's model workspaces are local clones of the main checkout's.
+prep_ws() {
+  local p
+  for p in $(grep -v '^#' "$1" | awk 'NF {print $NF}' | sort -u); do
+    [ -d "workspaces/$p/kotlin" ] || [ ! -d "$REPO/workspaces/$p/kotlin" ] || git clone -q "$REPO/workspaces/$p/kotlin" "workspaces/$p/kotlin"
+    [ -f "workspaces/$p/opencode.json" ] || [ ! -f "$REPO/workspaces/$p/opencode.json" ] || cp "$REPO/workspaces/$p/opencode.json" "workspaces/$p/"
+  done
+}
+# quarantine MARKER SUFFIX: result files newer than MARKER go to bench/quarantine/ and are committed.
+quarantine() {
+  local j
+  for j in $(find bench -maxdepth 2 \( -name 'frontier-*.json' -o -name 'results-*.json' \) -not -path '*/quarantine/*' -newer "$1"); do
+    mv "$j" "bench/quarantine/$(basename "$j" .json)-$2.json" && git add "bench/quarantine/$(basename "$j" .json)-$2.json"
+  done
+  git diff --cached --quiet || git commit -q -m "bench: quarantine a night step stopped by user activity ($2)" < /dev/null
+}
+publish() {
+  push_ok "$1" || { say "refusing to push $1"; return 1; }
+  git push -q origin "refs/heads/$1:refs/heads/$1" || { say "push of $1 failed"; return 1; }
+  local body n; body=$(mktemp)
+  { echo "Night dispatcher results for $2. Draft: review before merge."; echo; echo '```'; cat "$3"; echo '```'; } > "$body"
+  n=$(gh pr list --head "$1" --state open --json number -q '.[0].number' 2>/dev/null)
+  if [ -n "$n" ]; then gh pr edit "$n" --body-file "$body" >/dev/null
+  else gh pr create --draft --base main --head "$1" --title "bench: night results $2" --body-file "$body" >/dev/null; fi
+  rm -f "$body"
+}
+
+self_check() {
+  local t f=0 r
+  t=$(mktemp -d); trap "rm -rf '$t'" EXIT
+  e() { local want=$1; shift; "$@" >/dev/null 2>&1; r=$?; [ "$r" = "$want" ] || { echo "FAIL $*: got $r, want $want"; f=1; }; }
+  ts() { TZ=Europe/Oslo date -d "$1" +%s 2>/dev/null || TZ=Europe/Oslo date -j -f '%F %H:%M:%S' "$1:00" +%s; }
+  # window: 2026-12-14 is a Monday
+  e 1 in_window "$(ts '2026-12-14 12:00')"; e 1 in_window "$(ts '2026-12-14 20:59')"; e 0 in_window "$(ts '2026-12-14 21:00')"
+  e 0 in_window "$(ts '2026-12-15 06:59')"; e 1 in_window "$(ts '2026-12-15 07:00')"; e 0 in_window "$(ts '2026-12-19 13:00')"
+  e 0 in_window "$(ts '2026-12-20 23:00')"
+  [ "$(window_end "$(ts '2026-12-14 22:30')")" = "$(ts '2026-12-15 07:00')" ] || { echo "FAIL window_end weeknight"; f=1; }
+  [ "$(window_end "$(ts '2026-12-19 10:00')")" = "$(ts '2026-12-21 07:00')" ] || { echo "FAIL window_end weekend"; f=1; }
+  e 0 fits "$(ts '2026-12-14 22:00')" 9; e 1 fits "$(ts '2026-12-14 22:00')" 9.5; e 1 fits "$(ts '2026-12-14 22:00')" 0
+  [ "$(night_key "$(ts '2026-12-15 03:00')")" = 2026-12-14 ] || { echo "FAIL night_key"; f=1; }
+  # dispatch exits outside the window before taking the lock
+  ND_NOW=$(ts '2026-12-14 12:00') L="$t/l1" dispatch; [ -e "$t/l1/$N.lock" ] && { echo "FAIL lock taken outside window"; f=1; }
+  # wired skip
+  e 0 wired_ok 80 81920; e 1 wired_ok 80 81919; e 1 wired_ok "" 81920
+  q="$t/q.queue"; now=$(ts '2026-12-14 21:30')
+  printf '# launcher: night-run-3\n# wired_gb: 80\n# est_hours: 6\n# start_by: 2026-12-31\n# harness: abc\nlocal base x base 5 1-4 1 1 m\n' > "$q"
+  e 0 queue_check "$q" "$now" 81920; e 1 queue_check "$q" "$now" 65536; e 1 queue_check "$q" "$(ts '2027-01-01 22:00')" 81920
+  e 1 queue_check "$q" "$(ts '2026-12-15 02:00')" 81920
+  sed 's/night-run-3/other/' "$q" > "$t/q2"; e 1 queue_check "$t/q2" "$now" 81920
+  # approval path: only approved/*.queue on the given ref
+  g="$t/g"; git init -q "$g"; mkdir -p "$g/bench/queue/approved" "$g/bench/queue/pending"
+  : > "$g/bench/queue/approved/01-a.queue"; : > "$g/bench/queue/pending/02-b.queue"; : > "$g/bench/queue/approved/notes.md"
+  git -C "$g" add -A; git -C "$g" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm x
+  git -C "$g" switch -qc side; : > "$g/bench/queue/approved/03-c.queue"; git -C "$g" add -A
+  git -C "$g" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm y; : > "$g/bench/queue/approved/04-d.queue"
+  [ "$(list_queues "$g" HEAD~1 | tr '\n' ' ')" = "bench/queue/approved/01-a.queue " ] || { echo "FAIL list_queues: $(list_queues "$g" HEAD~1)"; f=1; }
+  # idle abort: a step stops when the user is active, and runs to its exit code when not
+  ND_POLL=1 ND_IDLE_CMD="echo 5" e 99 run_step sleep 20
+  ND_POLL=1 ND_IDLE_CMD="echo 900" e 3 run_step sh -c 'sleep 1; exit 3'
+  # pause file: no lock, no step
+  : > "$t/pause"; ND_NOW=$(ts '2026-12-14 22:00') PAUSE="$t/pause" L="$t/l2" dispatch; [ -e "$t/l2/$N.lock" ] && { echo "FAIL ran while paused"; f=1; }
+  # single instance: a live holder keeps the lock, a dead one loses it
+  mkdir -p "$t/lk"; e 0 lock "$t/lk/a"; ( e 1 lock "$t/lk/a"; exit $f ) || f=1
+  mkdir -p "$t/lk/b"; echo 999999 > "$t/lk/b/pid"; e 0 lock "$t/lk/b"
+  # done marker: only exit 0 marks a queue done, and a done queue is never listed again
+  ( L="$t/g/m"; mkdir -p "$L"; record 01-a 3 "$t/st"; record 01-a 99 "$t/st"; [ -e "$L/$N-01-a.done" ] && exit 1
+    [ "$(pending "$t/g" HEAD~1)" = bench/queue/approved/01-a.queue ] || exit 1
+    record 01-a 0 "$t/st"; [ -z "$(pending "$t/g" HEAD~1)" ] ) || { echo "FAIL done marker"; f=1; }
+  # no-main push
+  e 0 push_ok bench/night-results-2026-12-14; e 1 push_ok main; e 1 push_ok bench/night-results-2026-12-14:main; e 1 push_ok refs/heads/main
+  ( git() { : > "$t/pushed"; }; gh() { :; }; { publish main k /dev/null; publish bench/night-results-2026-12-14x k /dev/null; } >/dev/null; [ ! -e "$t/pushed" ] ) || { echo "FAIL publish pushed a non-results branch"; f=1; }
+  ( git() { : > "$t/pushed"; }; gh() { :; }; publish bench/night-results-2026-12-14 k /dev/null; [ -e "$t/pushed" ] ) || { echo "FAIL publish did not push the results branch"; f=1; }
+  # weights
+  mkdir -p "$t/h/snapshots/aaa"; echo '{"weight_map": {"a": "s1"}}' > "$t/h/snapshots/aaa/model.safetensors.index.json"
+  e 1 pin "$t/h" aaa; echo x > "$t/h/snapshots/aaa/s1"; e 0 pin "$t/h" aaa; e 1 pin "$t/h" bbb
+  [ "$f" = 0 ] && echo "self-check: PASS"; return "$f"
+}
+
+install() {
+  local dst="$HOME/Library/LaunchAgents/$LABEL.plist" bin="$HOME/.local/libexec/mlx-$N"
+  mkdir -p "$(dirname "$bin")" "$L"; cp "$REPO/.mise/tasks/$N" "$bin"; chmod +x "$bin"
+  sed -e "s#@BIN@#$bin#g" -e "s#@HOME@#$HOME#g" -e "s#@LOGS@#$L#g" "$REPO/launchd/$LABEL.plist" > "$dst"
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
+  launchctl bootstrap "gui/$(id -u)" "$dst" && echo "installed $dst (runs $bin every 30 min)"
+}
+uninstall() {
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
+  rm -f "$HOME/Library/LaunchAgents/$LABEL.plist" "$HOME/.local/libexec/mlx-$N"; echo "uninstalled $LABEL"
+}
+status() {
+  launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -E '^\s*(state|last exit code|runs) ' || echo "$LABEL: not loaded"
+  [ -e "$PAUSE" ] && echo "paused: $PAUSE exists"
+  local s; s=$(ls -t "$L"/$N-*.status 2>/dev/null | head -1); [ -n "$s" ] && { echo "== $s"; cat "$s"; }
+  return 0
+}
+
+# Everything above is parsed before this line runs, so a checkout that rewrites this file mid-run is safe.
+case "${1:-status}" in
+  --self-check) self_check ;;
+  run) dispatch ;;
+  install) install ;;
+  uninstall) uninstall ;;
+  status) status ;;
+  *) echo "usage: mise run night-dispatch [-- status | run | install | uninstall | --self-check]" >&2; exit 2 ;;
+esac; exit $?

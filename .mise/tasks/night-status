@@ -100,6 +100,12 @@ done
 [ "$found" = 1 ] || echo "  (none)"
 
 echo ""
+echo "== Night dispatcher =="
+nd=$(ls -t "$LOGS_DIR"/night-dispatch-*.status 2>/dev/null | head -1 || true)
+[ -e "$HOME/.bench-pause" ] && echo "  paused: ~/.bench-pause exists"
+if [ -n "$nd" ]; then echo "  $(basename "$nd")"; tail -n 10 "$nd" | sed 's/^/    /'; else echo "  (no status yet)"; fi
+
+echo ""
 echo "== Downloads / Converts =="
 dl=$(/usr/bin/pgrep -lf 'dl-convert|mlx_lm convert' 2>/dev/null | grep -vE "^($$|$PPID) " || true)
 if [ -n "$dl" ]; then
