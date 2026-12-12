@@ -18,7 +18,7 @@
 #     no sample with a tool call is quarantined (-no-tool-calls) and ends the queue, not done;
 #   - commits on bench/night-results-<night>, pushes that branch only, opens or updates a DRAFT PR.
 #   - a pass's result is frontier-<model>-*.json, or results-<model>-*.json for an ops step; the
-#     status (and so the PR body) records iogpu.wired_limit_mb for each queue it tries.
+#     status (and so the PR body) records iogpu.wired_limit_mb for each queue it starts.
 #     Never pushes main, never merges, never arms auto-merge.
 # A queue is done (.bench-logs/night-dispatch-<name>.done) only when night-run-3 exited 0; it never reruns.
 # Status: .bench-logs/night-dispatch-<night>.status (shown by mise run night-status), a macOS
@@ -258,7 +258,6 @@ dispatch() {
     in_window "$(now_s)" || { say "window ended"; break; }
     f="$L/$N-$name.queue"; git -C "$REPO" show "origin/main:$q" > "$f"
     wired=$("$SYSCTL" -n iogpu.wired_limit_mb 2>/dev/null)
-    stline "$ST" "$name: iogpu.wired_limit_mb ${wired:-unknown}"
     reason=$(queue_check "$f" "$(now_s)" "$wired") || { stline "$ST" "$name: skipped: $reason"; say "$name: skipped: $reason"; continue; }
     reason=$(harness_guard "$f") || { stline "$ST" "$name: skipped: $reason"; continue; }
     reason=$(weights_ok "$f") || { stline "$ST" "$name: skipped: $reason"; continue; }
@@ -272,6 +271,7 @@ dispatch() {
     local svc=0
     svc_down || { svc=1; opencode service stop >/dev/null 2>&1; sleep 2; svc_down || { say "opencode service did not stop"; break; }; }
     if reason=$(probe_all "$f"); then
+      stline "$ST" "$name: iogpu.wired_limit_mb ${wired:-unknown}"
       stline "$ST" "$name: started (est $(hdr "$f" est_hours) h)"
       run_passes "$f" "$name" "$key" "$B"; rc=$?
     else
