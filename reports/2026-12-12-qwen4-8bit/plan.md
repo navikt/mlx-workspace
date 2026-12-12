@@ -55,8 +55,8 @@ LB = the one-sided 90 % Wilson lower bound, `_frontier.wilson` (z = 1.2816), as 
 the authority for these numbers. Tonight's files only, one call per model (the default glob would pool Nemotron's
 old-harness runs):
 
-    python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen4-35b-a3b-8bit-base-2026121[23]-*.json'
-    python3 .mise/tasks/bench-frontier summary --glob 'frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-2026121[23]-*.json'
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen4-35b-a3b-8bit-base-202612*.json'
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-202612*.json'
     python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen3.6-35b-a3b-optiq-base-20261210-0[35][35][12][16]*.json'
 
 

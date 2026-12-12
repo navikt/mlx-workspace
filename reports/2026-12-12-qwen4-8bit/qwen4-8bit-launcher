@@ -5,9 +5,9 @@
 # NOT ARMED by the repo. Needs this PR on main and `mise run vram-set 80` (sudo, owner). Arm it:
 #   cp reports/2026-12-12-qwen4-8bit/qwen4-8bit-launcher ~/tmp/ && nohup bash ~/tmp/qwen4-8bit-launcher >/dev/null 2>&1 &
 # Logs to .bench-logs/qwen4-8bit.log. Follows BENCHMARKING.md, "Waiting launchers":
-#   - waits for the first model's download: its log (~/tmp/qwen4-8bit-dl.log) shows "exit 0" and the pinned snapshot
-#     has its index and every shard it names, present and non-empty; before each later model it waits for that model's
-#     download the same way, until the model's START_BY;
+#   - before each model, waits until its own download log (~/tmp/qwen4-8bit-dl.log, ~/tmp/nemotron-dl.log) shows an
+#     exit and no `hf download` runs, until the model's START_BY; skips the model (logged, next model runs) if a download
+#     still runs then, the log lacks "exit 0", or the pinned snapshot lacks its index or a non-empty shard it names;
 #   - waits for 5 min of free GPU:
 #     no queue lock, no benchmark, night-run, model-server or mlx_lm convert or dl-convert process, nothing on :8080, AC,
 #     iogpu.wired_limit_mb at least 81920 (80 GB, the profile's gpu_wired_limit_gb), 1-min load below 6;
@@ -66,7 +66,7 @@ if [ "${1:-}" = --self-check ]; then   # fake step lines and result files, one p
   pn() { pin "$t/$2" "$3"; r=$?; [ "$r" = "$1" ] || { echo "FAIL pin $2 $3: got $r, want $1"; f=1; }; }
   mkdir -p "$t/h/snapshots"; pn 1 h aaa; [ -e "$t/h/refs/main" ] && { echo "FAIL pin wrote refs for a missing snapshot"; f=1; }
   mv "$t/m" "$t/h/snapshots/aaa"; pn 0 h aaa; [ "$(cat "$t/h/refs/main")" = aaa ] || { echo "FAIL pin did not write refs/main"; f=1; }
-  pn 1 h bbb; [ "$(cat "$t/h/refs/main")" = aaa ] || { echo "FAIL pin overwrote refs/main"; f=1; }
+  cp -R "$t/h/snapshots/aaa" "$t/h/snapshots/bbb"; pn 1 h bbb; [ "$(cat "$t/h/refs/main")" = aaa ] || { echo "FAIL pin overwrote refs/main"; f=1; }
   bo() { binok "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL binok $2: got $r, want $1"; f=1; }; }
   echo 'MLX_MODEL = "x"' > "$t/p0.toml"; echo 'MLX_LM_BIN = "'"$t"'/nobin"   # c' > "$t/p1.toml"
   : > "$t/bin"; chmod +x "$t/bin"; echo 'MLX_LM_BIN = "'"$t"'/bin"' > "$t/p2.toml"; bo 0 p0.toml; bo 1 p1.toml; bo 0 p2.toml
@@ -189,6 +189,7 @@ for e in $MODELS; do
     awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || break
     sleep 60
   done
+  /usr/bin/pgrep -f "hf down""load" >/dev/null && { say "$m: an hf download still runs at its start-by; skipped"; continue; }
   dl_done "$DL" || { say "$m: download not done with exit 0 ($DL) by its start-by; skipped"; continue; }
   complete "$W" || { say "$m: $W missing or incomplete (index or shards); skipped"; continue; }
   pin "$HUB" "$REV" || { say "$m: refs/main at $(cat "$HUB/refs/main" 2>/dev/null), want $REV; skipped"; continue; }
