@@ -1,0 +1,9 @@
+# Qwen4 8bit standard set (plan.md here): cf and emm r1-r4, base, 5 runs. Same set and timeouts as ../2026-12-07-qwen4.
+# Qwen4 8bit, then Nemotron 3.5 Lightning OptiQ 4bit. Run per model after its tool-call probe parses. Wired: 80 GB.
+# No optiq lines: its 2026-12-10 frontier files share this harness (plan.md, «Baseline»).
+#
+# part kind     classes               variant runs rungs timeout-min expected-min profile
+local  base     create-file           base    5    1-4   280         160          qwen4-35b-a3b-8bit
+local  base     edit-multi-mechanical base    5    1-4   190         110          qwen4-35b-a3b-8bit
+local  base     create-file           base    5    1-4   280         110          nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  base     edit-multi-mechanical base    5    1-4   190         45           nemotron-3.5-lightning-30b-a3b-optiq-4bit

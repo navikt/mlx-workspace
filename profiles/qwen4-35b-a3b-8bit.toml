@@ -1,0 +1,28 @@
+[meta]
+name               = "Qwen4 35B A3B 8bit"
+released           = "2026-12"
+status             = "untested"
+spec_source        = "config.json"
+notes              = "8bit of the Qwen4 4bit profile, same runtime and sampling. mlx-community/Qwen4-35B-A3B-8bit @ b53e4e4ca4baad8b669c019e3d84f5235bbc3f91 (pinned by the launcher through refs/main, reports/2026-12-12-qwen4-8bit/plan.md). 59.9 GB. Wired 80 GB: weights 59.9 + KV 1.3 at 64k + prompt cache 12.9 = 74.1 GB plus headroom."
+model_vram_gb      = 60
+gpu_wired_limit_gb = 80
+machine_min_ram_gb = 96
+
+[params]
+MLX_MODEL                  = "mlx-community/Qwen4-35B-A3B-8bit"
+MLX_SERVER_TYPE            = "mlx-lm"
+MLX_LM_BIN                 = "~/.local/share/mlx-lm-pr2140/bin/mlx_lm.server"   # built by mise run qwen4-venv
+MLX_LM_VERSION             = "0.32.3.dev27+g7b35ab571"
+MLX_LM_MLX_VERSION         = "0.32.5"
+MLX_CACHE_SIZE             = "3"
+MLX_CACHE_BYTES            = "12884901888"
+MLX_MAX_TOKENS             = "32768"
+MLX_OPENCODE_CONTEXT       = "65536"
+MLX_OPENCODE_OUTPUT        = "16384"
+MLX_OPENCODE_CHUNK_TIMEOUT = "600000"
+MLX_CHAT_TEMPLATE_ARGS     = '{"enable_thinking": false}'
+MLX_TOP_K                  = "20"
+MLX_TOP_P                  = "0.95"
+MLX_MIN_P                  = "0.0"
+MLX_NAV_PILOT_TEMPERATURE  = "0.6"
+MLX_NAV_PILOT_TOP_P        = "0.95"
