@@ -18,24 +18,38 @@ edit-multi-mechanical, rungs 1–4, base variant, 5 runs, the same set and timeo
 - **Harness** `10ea5a3f1126`, the baseline's. Main's `62b80d948153` maps to it (#341).
 - **Wired.** The profile needs 48 GB; the machine's `iogpu.wired_limit_mb` is 98304 (96 GB, owner: fine).
 - **Time.** Qwen4 8bit took 19:50–21:47 for create-file and 21:48–22:41 for edit-multi-mechanical
-  (`.bench-logs/qwen4-8bit.log`), 2.85 h. `est_hours` 4 adds load, probe and margin. Sunday's window runs all day and
+  (`.bench-logs/qwen4-8bit.log`), 2.85 h. This model's own create-file took 146 min on 2026-09-30, so `est_hours` is 5: about 3.5 h expected plus load,
+  probe and margin. The timeout caps sum to 7.8 h. Sunday's window runs all day and
   ends Monday 07:00.
-- **User activity.** This runs in Sunday daytime. If the user becomes active (HIDIdleTime under 10 min) the dispatcher
-  stops the step and quarantines its results (`-user-active`); the queue runs again on a later night.
+- **User activity.** This runs in Sunday daytime. The dispatcher starts only when HIDIdleTime is at least 600 s
+  (`START_IDLE`). A running step is stopped when idle time drops under 120 s (`ACTIVE_IDLE`); its results go to
+  `bench/quarantine/` (`-user-active`) and the queue runs again on a later fire.
+- **Workspace.** `workspaces/qwen3.6-35b-a3b-8bit` does not exist in the main checkout, so the dispatcher has none to
+  copy and the harness clones it from the network at start. The preflight's offline `gradle-deps` check runs only when
+  the workspace exists, so it is skipped. Two ways this can fail the night: the clone fails (no network), or the Gradle
+  cache lacks a dependency, which then shows up as failed samples instead of a preflight stop. Both are reported, not
+  scored as model failures.
 
 ## Statistic and rule
 
 Fixed before the first sample.
 
-**Statistic.** Pooled frontier k/80 and its Wilson lower bound from the pooled rows of
-`bench-frontier summary --json` (#337), over this run's files only:
+**Statistic.** Pooled frontier k/n and its one-sided 90 % Wilson lower bound, from the pooled line of the text
+summary over this run's files only (`--json` is not used with `--glob`: it rewrites `bench/frontier-summary.json`
+with only the globbed files):
 
-    python3 .mise/tasks/bench-frontier summary --json --glob 'frontier-qwen3.6-35b-a3b-8bit-base-202612*.json'
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen3.6-35b-a3b-8bit-base-202612*.json'
+
+The site feed comes from a full `summary --json` with no glob, which carries the same pooled row (#337).
+
+**Denominators.** The report gives n per cell (class × rung) and in total, and lists every infra-invalid, discarded
+or quarantined sample with its reason. The result is written k/80 only if n = 80; otherwise k/n.
 
 **Rule.** Rule 2 of [the 2026-12-12 plan](../2026-12-12-qwen4-8bit/plan.md), unchanged, against optiq's 2026-12-10
 frontier files (57/80, LB 0.644, harness `10ea5a3f1126`): pooled LB ≥ optiq's pooled LB − 0.10 (0.544), and no cell
 where optiq has k ≥ 5 while this model has k ≤ 2. Rule 1 (a cell with n < 8, or an infra probe failure) makes the run
-inconclusive. Passing keeps the model in the comparison as level with optiq.
+inconclusive. Pass: the model stays in the comparison as level with optiq. Fail: a report and a separate owner decision. Rule 3's
+"Reject" does not apply to a model already offered, and nothing is removed automatically.
 
 **Use.** The result feeds the site chart (frontier k/80 per manifest model). It does not by itself change
 `manifest/models.json` or capabilities.
