@@ -27,8 +27,10 @@ edit-multi-mechanical, rungs 1–4, base variant, 5 runs, the same set and timeo
 - **Workspace.** `workspaces/qwen3.6-35b-a3b-8bit` does not exist in the main checkout, so the dispatcher has none to
   copy and the harness clones it from the network at start. The preflight's offline `gradle-deps` check runs only when
   the workspace exists, so it is skipped. Two ways this can fail the night: the clone fails (no network), or the Gradle
-  cache lacks a dependency, which then shows up as failed samples instead of a preflight stop. Both are reported, not
-  scored as model failures.
+  cache lacks a dependency, which then shows up as failed samples instead of a preflight stop.
+  Identification rule, fixed now: any `verified: false` sample whose `build_tail` shows a Gradle offline
+  dependency-resolution error makes the run inconclusive under rule 1. The run is reported as inconclusive and rerun
+  on a later night. No sample is excluded from k/n by hand.
 
 ## Statistic and rule
 
