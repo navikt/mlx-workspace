@@ -1212,12 +1212,12 @@ def summarise(files):
 
 
 def pooled(res):
-    """{(model, variant, mode): (k, n, lower bound)}: every cell of the rows pooled, F.wilson on the sums.
+    """{(model, variant, mode, condition): (k, n, lower bound)}: every cell of the rows pooled, F.wilson on the sums.
     Plan rule 2 thresholds (reports/2026-12-10-flint/plan.md) compare these. Pools whatever files --glob
-    selects, so name the run's files to get that run's number."""
+    selects; rows of different harness, temperature or tasks stay apart (the summarise key), so each is its own line."""
     kn = {}
     for r in res.values():
-        a = kn.setdefault((r["model"], r["variant"], r["mode"]), [0, 0])
+        a = kn.setdefault((r["model"], r["variant"], r["mode"], r["condition"]), [0, 0])
         for g in r["rungs"].values():
             a[0] += g["k"]
             a[1] += g["n"]
@@ -1263,9 +1263,9 @@ def cmd_summary(args):
             print(f"| {r['model']} | {r['variant']} | {r['mode']} | " + " | ".join(cells)
                   + f" | {fr['trusted']} / {fr['open']} | {fr['first_break'] or 'none'} | "
                   f"{fit['d50'] or '–'} | {(str(fit['d_bar']) + ('+' if fit['beyond'] else '')) if fit['d_bar'] else '–'} |")
-    print("\n### Pooled per model (all cells of the selected files; LB = one-sided 90 % Wilson)\n")
-    for (m, v, mode), (k, n, lb) in sorted(pooled(res).items()):
-        print(f"- {m} · {v} · {mode}: pooled {k}/{n}, LB {lb:.3f}")
+    print("\n### Pooled per model and condition (all cells of the selected files; LB = one-sided 90 % Wilson)\n")
+    for (m, v, mode, cond), (k, n, lb) in sorted(pooled(res).items()):
+        print(f"- {m} · {v} · {mode} · {cond}: pooled {k}/{n}, LB {lb:.3f}")
     # The harvest table: does a variant move the frontier over base, same model and condition?
     print("\n### Harvest: frontier (open) by variant against base\n")
     base = {(r["class"], r["model"]): r["frontier"]["open"] for r in res.values() if r["variant"] == "base"}
@@ -1397,8 +1397,14 @@ def cmd_selftest(_args):
         rows = list(summarise([tmp / "f0.json", tmp / "f1.json"]).values())
         assert len(rows) == 1 and rows[0]["rungs"][1]["n"] == 2 and f"harness={b}" in rows[0]["condition"], rows
         # pooled LB: 57/80 is the Qwen4 figure of reports/2026-12-07-qwen4; sums across rungs, not a mean of cells
-        P = pooled({0: {"model": "m", "variant": "base", "mode": "local", "rungs": {1: {"k": 28, "n": 40}, 2: {"k": 29, "n": 40}}}})
-        assert P[("m", "base", "local")][:2] == (57, 80) and round(P[("m", "base", "local")][2], 3) == 0.644, P
+        def row(model="m", variant="base", mode="local", cond="c1", k=28, n=40):
+            return {"model": model, "variant": variant, "mode": mode, "condition": cond, "rungs": {1: {"k": k, "n": n}, 2: {"k": k + 1, "n": n}}}
+        P = pooled({0: row()})
+        assert P[("m", "base", "local", "c1")][:2] == (57, 80) and round(P[("m", "base", "local", "c1")][2], 3) == 0.644, P
+        # one guard per key part: reverting any one merges these rows into one and fails here
+        for part, other in (("variant", "decompose"), ("mode", "cloud"), ("cond", "c2")):
+            P = pooled({0: row(), 1: row(**{part: other})})
+            assert len(P) == 2 and all(v[:2] == (57, 80) for v in P.values()), (part, P)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         repo = tmp / "fixture"
@@ -1520,7 +1526,7 @@ def cmd_selftest(_args):
         assert r.returncode == 0, r.stderr
         assert "### edit-multi-mechanical" in r.stdout and "Harvest" in r.stdout, r.stdout
         assert "retry2: 0 → " in r.stdout, r.stdout
-        assert "### Pooled per model" in r.stdout and re.search(r"pooled \d+/\d+, LB 0\.\d{3}", r.stdout), r.stdout
+        assert "### Pooled per model and condition" in r.stdout and re.search(r"pooled \d+/\d+, LB 0\.\d{3}", r.stdout), r.stdout
         feed = json.loads((root / "bench" / "frontier-summary.json").read_text())
         assert feed["rows"] and all("frontier" in x for x in feed["rows"])
         # #226: --check passes on the files the feed came from, fails once another file appears

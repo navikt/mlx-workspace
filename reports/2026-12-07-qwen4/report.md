@@ -20,7 +20,7 @@ Variant base, 2 tasks per rung, 5 runs: 10 samples per cell, 8 cells per model. 
 launcher on the same harness (`10ea5a3f1126`) and the same client (opencode v2.4.6), with Qwen4 first and optiq
 second. Qwen4 was served by mlx-lm `0.32.3.dev27+g7b35ab571` (ml-explore/mlx-lm#2140) with mlx 0.32.5. Optiq ran on the
 repo's `.venv`. Weights were pinned: Qwen4 `8f55c01`, optiq `70a3aa3`, with `HF_HUB_OFFLINE=1`. Success means
-`verified && valid`. LB is the one-sided 90 % Wilson lower bound (z = 1.2816) of the pooled 8 cells. `mise run bench-frontier -- summary` prints the pooled k/n and LB per model (`_frontier.wilson` on the summed cells).
+`verified && valid`. LB is the one-sided 90 % Wilson lower bound (z = 1.2816) of the pooled 8 cells. `mise run bench-frontier -- summary` prints the pooled k/n and LB per model, variant and condition (`_frontier.wilson` on the summed cells); run it with `--glob 'frontier-qwen4-*.json'` for the Qwen4 line.
 
 ## Results
 k/n per cell. No sample was invalid (0 of 160).
