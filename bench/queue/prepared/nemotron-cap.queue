@@ -1,0 +1,25 @@
+# launcher: night-run-3
+# wired_gb: 48
+# est_hours: 3
+# start_by: START_BY
+# harness: 10ea5a3f1126
+# weights: nemotron-3.5-lightning-30b-a3b-optiq-4bit 8ec4fb1863e3d8878914178a3b53e7842f3c372e
+# PREPARED, not approved. Runs only if Nemotron passes rule 2 on its 2026-12-12 frontier set (owner rounds 8 and 9).
+# Plan: nemotron-cap.plan.md here. Approval: a PR that moves this file to bench/queue/approved/ and sets start_by.
+# 12 cheap-ops passes (bench-models), the feed bench-capabilities reads for read-qa, edit-single,
+# edit-multi-mechanical and create-file. Same lines as reports/2026-12-10-qwen4-capabilities/qwen4-cap.queue.
+# Time: optiq and Qwen4 passes took 8-11 min each (.bench-logs/optiq-cap.log, qwen4-cap.log); 12 x 11 min plus probe and gaps.
+#
+# part kind classes variant runs rungs timeout-min expected-min profile
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  ops  -  -  -  -  70  12  nemotron-3.5-lightning-30b-a3b-optiq-4bit
