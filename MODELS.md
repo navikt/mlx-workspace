@@ -1185,3 +1185,11 @@ When evaluating a new model (`mise run model-download <key>`, `mise run model-us
 - [ ] Does it actually write files, or only print code into the chat?
 - [ ] Tool calling stability: completes tool calls without looping or malformed JSON?
 - [ ] OOM check: monitor server logs for Metal OOM errors at larger context lengths
+
+### 128 GB tier, 11–12 December 2026
+
+Frontier standard set (create-file and edit-multi-mechanical, r1–r4, 80 samples each) against optiq's 2026-12-10 files.
+`qwen3-coder-next-4bit` 57/80 and `qwen3-coder-next-8bit` 55/80, optiq 57/80: both pass the plan's rule for a provisional
+128 GB-tier opt-in, not the fleet default. Mistral Small 4 4bit was rejected at the probe: the mlx-lm server returned its
+`[TOOL_CALLS]` call as plain text. Numbers, denominators and caveats:
+[reports/2026-12-11-128gb-tier/report.md](reports/2026-12-11-128gb-tier/report.md).
