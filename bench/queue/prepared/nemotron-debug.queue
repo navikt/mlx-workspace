@@ -1,14 +1,13 @@
 # launcher: night-run-3
 # wired_gb: 48
-# est_hours: 1
+# est_hours: 4
 # start_by: START_BY
 # harness: 10ea5a3f1126
 # weights: nemotron-3.5-lightning-30b-a3b-optiq-4bit 8ec4fb1863e3d8878914178a3b53e7842f3c372e
-# PREPARED, not approved. NEEDS A PLAN BEFORE APPROVAL: no rule in the repo fixes the debug run count
-# (bench-capabilities BAR min_runs 5; the canonical night-run-3 line below has 2 runs, so it cannot reach trusted).
+# PREPARED, not approved. Needs a plan before approval (plan stub not written here).
+# Line, timeout and est_hours as #345's debug steps: 5 runs (bench-capabilities BAR min_runs 5), rungs 1-4.
 # Runs only if Nemotron passes rule 2 (owner rounds 8 and 9).
-# Debug ladder, base variant, rung 1 only (owner call, #253/#278; _by_class.py). Line from night-run-3's QUEUE.
-# Time: earlier rung-1 debug steps took 3-14 min (.bench-logs/night3-20260929-074434, night3-20261012-173434).
+# Debug ladder, base variant. Time: #345 budgets 4 h for this line (420 min timeout, 150 min expected).
 #
 # part kind     classes variant runs rungs timeout-min expected-min profile
-local  base     debug   base    2    1     65          48           nemotron-3.5-lightning-30b-a3b-optiq-4bit
+local  base     debug   base    5    1-4   420         150          nemotron-3.5-lightning-30b-a3b-optiq-4bit
