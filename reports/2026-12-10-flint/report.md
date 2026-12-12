@@ -33,8 +33,8 @@ Timeouts at the 420 s cap: Flint 46 of 80 (cf 35 of 40, emm 11 of 40), optiq 3 o
 
 ## Verdict
 **Reject** (plan rule 3). Every cell has n = 10, and the probe passed, so rule 1 (inconclusive) does not apply.
-Flint's pooled LB of 0.274 is below optiq's 0.644 minus 0.10 (0.544), so rule 2 fails. No cell has optiq at 5 or more
-with Flint at 2 or below; emm r2 (10 against 3) comes closest.
+Flint's pooled LB of 0.274 is below optiq's 0.644 minus 0.10 (0.544), so rule 2 fails. The cell guard also fails: create-file r1 has optiq at 5/10
+and Flint at 0/10. The verdict is the same either way.
 
 ## Likely cause (hypothesis, not tested)
 Most failures are timeouts, not wrong code. The template has no `enable_thinking` switch, and the probe response
