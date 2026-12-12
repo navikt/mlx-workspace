@@ -15,9 +15,12 @@ new-model protocol for each: tool-call probe, then the frontier standard set.
   cache at the pinned revisions; logs `~/tmp/qwen4-8bit-dl.log` and `~/tmp/nemotron-dl.log` (queued after Qwen4's).
   Nemotron's HF scan is clean (owner, 2026-12-12).
 - **Completeness.** The download was still running when this plan was written, so there are no shard sha256 values
-  here. Before each model the launcher waits until its log shows `exit 0` and its snapshot has its index and every
-  shard it names, present and non-empty; Nemotron is skipped if that is not true by its start-by. A model whose
-  `refs/main` is not its pinned revision is skipped. The hub stays offline.
+  here. The launcher does not start while any `hf download` runs. Before each model it waits for that model's own
+  download log to show an exit, until the model's start-by. A model is skipped (logged) and the next one still runs
+  if its log does not show `exit 0`, or its snapshot lacks the index or a shard the index names (or one is empty).
+- **Pin.** `hf download --revision <sha>` writes no `refs/`. If `refs/main` is absent and the pinned snapshot is
+  complete, the launcher writes `refs/main` = the pinned sha; if `refs/main` names another revision, it skips the model.
+  The hub stays offline.
 - **Scan.** Not rechecked in this PR. The probe is the first load.
 
 ## Runtime and profile
@@ -49,7 +52,13 @@ measurement of Nemotron on harness `10ea5a3f1126`, and only tonight's files coun
 **Statistic.** Per cell (class × rung, 8 cells), k = samples with `verified && valid`, n = valid samples. A timeout
 or a crash counts as a failure. An infra-invalid sample is left out of n and reported. Pooled = the sum over the 8 cells.
 LB = the one-sided 90 % Wilson lower bound, `_frontier.wilson` (z = 1.2816), as printed by `bench-frontier summary`, which is
-the authority for these numbers.
+the authority for these numbers. Tonight's files only, one call per model (the default glob would pool Nemotron's
+old-harness runs):
+
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen4-35b-a3b-8bit-base-2026121[23]-*.json'
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-2026121[23]-*.json'
+    python3 .mise/tasks/bench-frontier summary --glob 'frontier-qwen3.6-35b-a3b-optiq-base-20261210-0[35][35][12][16]*.json'
+
 
 **Rules**, applied in order, per model:
 1. **Inconclusive:** either model has a cell with n < 8, or the probe fails for an infra reason. No decision; rerun.
@@ -67,7 +76,7 @@ No manifest change in this PR.
 
 | Order | Expected | Worst | Starts only if |
 |---|---|---|---|
-| 1. `qwen4-35b-a3b-8bit` | 4.5 h | 7.8 h | ≤ 6 h after start |
+| 1. `qwen4-35b-a3b-8bit` | 4.5 h | 7.8 h | ≤ 5.5 h after start |
 | 2. `nemotron-3.5-lightning-30b-a3b-optiq-4bit` (optiq-like: cf 1.7 h, emm 0.6 h) | 2.6 h | 7.8 h | ≤ 7.5 h after start |
 
 Expected tonight: both, about 7.1 h plus two 5-min probes. If Qwen4 runs long, Nemotron moves to the next night;
@@ -76,7 +85,7 @@ other.
 
 Qwen4: the 4bit's expected step times were 140 + 95 min (../2026-12-07-qwen4). 8bit doubles the weight reads per token, so
 expected 160 + 110 min, about 4.5 h plus a 5-min probe. Worst case: the timeout caps, 280 + 190 min = 7.8 h. The
-launcher starts the standard set only if at most 6 h have passed since it began.
+launcher starts the standard set only if at most 5.5 h have passed since it began.
 
 ## Standard set
 

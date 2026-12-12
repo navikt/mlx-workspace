@@ -30,8 +30,21 @@ check_pass() {
   # A pass where no sample made a tool call measured the harness, not the model (2026-12-09).
   python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["samples"]; sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$2" || return 4
 }
-# dl_done LOG: 0 when the download wrapper logged its clean exit.
+# dl_done LOG: 0 when the download wrapper logged its clean exit. dl_ended LOG: 0 when it logged any exit code.
 dl_done() { [ -f "$1" ] && grep -q "exit 0" "$1"; }
+dl_ended() { [ -f "$1" ] && grep -qE "(^| )exit [0-9]+" "$1"; }
+# pin HUB REV: 0 when HUB/refs/main is REV. `hf download --revision <sha>` writes no refs/, so an absent
+# refs/main is written as REV when that snapshot is complete. A refs/main naming another revision refuses.
+pin() {
+  if [ -e "$1/refs/main" ]; then [ "$(cat "$1/refs/main")" = "$2" ]; return; fi
+  complete "$1/snapshots/$2" || return 1
+  mkdir -p "$1/refs" && printf '%s' "$2" > "$1/refs/main"
+}
+# binok PROFILE: 0 when the profile has no MLX_LM_BIN or it is executable.
+binok() {
+  local b; b=$(sed -n 's/^MLX_LM_BIN *= *"\([^"]*\)".*/\1/p' "$1"); b=${b/#\~/$HOME}
+  [ -z "$b" ] || [ -x "$b" ]
+}
 # complete DIR: 0 when DIR has an index and every shard it names is present and non-empty.
 complete() {
   python3 -c 'import json,os,sys; d=sys.argv[1]; w=set(json.load(open(os.path.join(d,"model.safetensors.index.json")))["weight_map"].values()); sys.exit(0 if w and all(os.path.getsize(os.path.join(d,f)) > 0 for f in w) else 1)' "$1" 2>/dev/null
@@ -47,7 +60,16 @@ if [ "${1:-}" = --self-check ]; then   # fake step lines and result files, one p
   c() { complete "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL complete $2: got $r, want $1"; f=1; }; }
   c 1 m; : > "$t/m/s2"; c 1 m; echo x > "$t/m/s2"; c 0 m; c 1 none
   d() { dl_done "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL dl_done $2: got $r, want $1"; f=1; }; }
-  printf 'Fetching 13 files\n  File "x", in __exit__\n' > "$t/dl.log"; d 1 dl.log; d 1 nolog; echo "exit 0" >> "$t/dl.log"; d 0 dl.log
+  printf 'Fetching 13 files\n  File "x", in __exit__\n' > "$t/dl.log"; d 1 dl.log; d 1 nolog
+  e() { dl_ended "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL dl_ended $2: got $r, want $1"; f=1; }; }
+  e 1 dl.log; e 1 nolog; echo "exit 1" > "$t/dl1.log"; e 0 dl1.log; d 1 dl1.log; echo "exit 0" >> "$t/dl.log"; d 0 dl.log; e 0 dl.log
+  pn() { pin "$t/$2" "$3"; r=$?; [ "$r" = "$1" ] || { echo "FAIL pin $2 $3: got $r, want $1"; f=1; }; }
+  mkdir -p "$t/h/snapshots"; pn 1 h aaa; [ -e "$t/h/refs/main" ] && { echo "FAIL pin wrote refs for a missing snapshot"; f=1; }
+  mv "$t/m" "$t/h/snapshots/aaa"; pn 0 h aaa; [ "$(cat "$t/h/refs/main")" = aaa ] || { echo "FAIL pin did not write refs/main"; f=1; }
+  pn 1 h bbb; [ "$(cat "$t/h/refs/main")" = aaa ] || { echo "FAIL pin overwrote refs/main"; f=1; }
+  bo() { binok "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL binok $2: got $r, want $1"; f=1; }; }
+  echo 'MLX_MODEL = "x"' > "$t/p0.toml"; echo 'MLX_LM_BIN = "'"$t"'/nobin"   # c' > "$t/p1.toml"
+  : > "$t/bin"; chmod +x "$t/bin"; echo 'MLX_LM_BIN = "'"$t"'/bin"' > "$t/p2.toml"; bo 0 p0.toml; bo 1 p1.toml; bo 0 p2.toml
   [ "$f" = 0 ] && echo "self-check: PASS"; exit "$f"
 fi
 MAIN=~/mlx-workspace
@@ -57,7 +79,7 @@ N=qwen4-8bit
 exec >> "$L/$N.log" 2>&1
 R=reports/2026-12-12-qwen4-8bit QF=reports/2026-12-12-qwen4-8bit/qwen4-8bit.queue
 # model:START_BY, in run order. START_BY = 10 h minus the expected hours (plan.md, «Night budget»).
-MODELS="qwen4-35b-a3b-8bit:6 nemotron-3.5-lightning-30b-a3b-optiq-4bit:7.5"
+MODELS="qwen4-35b-a3b-8bit:5.5 nemotron-3.5-lightning-30b-a3b-optiq-4bit:7.5"
 NIGHT_WIRED_MB=81920 HARNESS=10ea5a3f1126   # no optiq rerun: its 2026-12-10 files share the harness (plan.md)
 # src MODEL: sets HUB, REV, W (pinned snapshot) and DL (download log) for MODEL.
 src() {
@@ -68,22 +90,18 @@ src() {
   esac
   HUB="$HOME/.cache/huggingface/hub/models--mlx-community--$1" REV=$2 W="$HUB/snapshots/$2" DL="$HOME/tmp/$3"
 }
-ready() { dl_done "$DL" && complete "$W"; }
-src "${MODELS%%:*}"   # the first model gates the start
 DONE="$L/$N.done" PIDF="$L/$N.pid"
-BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|mlx_lm[._]server|llama-server|ollama serve|mlx_lm convert|dl-""convert"
+BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|mlx_lm[._]server|llama-server|ollama serve|mlx_lm convert|dl-""convert|hf down""load"
 GIVE_UP=$(( $(date +%s) + 259200 ))
 JDK="$HOME/.local/share/mise/installs/java/21"
 say() { echo "[$(date '+%F %T')] $N: $*"; }
 blocker() {
-  dl_done "$DL" || { echo "download not finished ($DL has no exit 0)"; return; }
-  complete "$W" || { echo "snapshot $REV incomplete (index or shards)"; return; }
   [ -d "$L/.queue.lock" ] && { echo "queue lock held by pid $(cat "$L/.queue.lock/pid" 2>/dev/null)"; return; }
   local p; p=$(pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) ")
   [ -n "$p" ] && { echo "running: $(echo "$p" | head -1 | cut -c1-100)"; return; }
   /usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && { echo "port 8080 in use"; return; }
   pmset -g batt | head -1 | grep -q "AC Power" || { echo "not on AC"; return; }
-  [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge "$NIGHT_WIRED_MB" ] 2>/dev/null || { echo "wired limit $(/usr/sbin/sysctl -n iogpu.wired_limit_mb) MB, want >= $NIGHT_WIRED_MB (owner: mise run vram-set 96)"; return; }
+  [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge "$NIGHT_WIRED_MB" ] 2>/dev/null || { echo "wired limit $(/usr/sbin/sysctl -n iogpu.wired_limit_mb) MB, want >= $NIGHT_WIRED_MB (owner: mise run vram-set 80)"; return; }
   awk '{exit !($1 < 6)}' <<<"$(/usr/sbin/sysctl -n vm.loadavg | tr -d '{}')" || echo "load $(/usr/sbin/sysctl -n vm.loadavg)"
 }
 [ -e "$DONE" ] && { say "pid $$: $DONE exists; not running twice"; exit 0; }
@@ -166,14 +184,15 @@ for e in $MODELS; do
   [ -e "$L/$N-$m.done" ] && { say "$m: done in an earlier night; skipped"; continue; }
   awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || { say "$m: past its start-by ($by h after start); next night"; continue; }
   src "$m" || { say "$m: no source pinned in src(); skipped"; continue; }
-  until ready; do   # a later model's download may still run
+  # Each model waits for its own download only, and for no download running (rule 7), until its start-by.
+  until dl_ended "$DL" && ! /usr/bin/pgrep -f "hf down""load" >/dev/null; do
     awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || break
     sleep 60
   done
-  ready || { say "$m: download not done ($DL) or $W incomplete by its start-by; next night"; continue; }
-  [ "$(cat "$HUB/refs/main" 2>/dev/null)" = "$REV" ] || { say "$m: refs/main at $(cat "$HUB/refs/main" 2>/dev/null), want $REV; skipped"; continue; }
-  bin=$(sed -n 's/^MLX_LM_BIN *= *"\([^"]*\)".*/\1/p' "profiles/$m.toml"); bin=${bin/#\~/$HOME}
-  [ -z "$bin" ] || [ -x "$bin" ] || { say "$m: no $bin (MLX_LM_BIN); skipped"; continue; }
+  dl_done "$DL" || { say "$m: download not done with exit 0 ($DL) by its start-by; skipped"; continue; }
+  complete "$W" || { say "$m: $W missing or incomplete (index or shards); skipped"; continue; }
+  pin "$HUB" "$REV" || { say "$m: refs/main at $(cat "$HUB/refs/main" 2>/dev/null), want $REV; skipped"; continue; }
+  binok "profiles/$m.toml" || { say "$m: MLX_LM_BIN in profiles/$m.toml missing (mise run qwen4-venv); skipped"; continue; }
   need=$(sed -n 's/^gpu_wired_limit_gb *= *\([0-9]*\).*/\1/p' "profiles/$m.toml")
   [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge $(( ${need:-999} * 1024 )) ] 2>/dev/null || { say "$m: wired limit below its ${need:-?} GB; skipped"; continue; }
   # Per-model dry run: the queue lines for this model only.
@@ -185,8 +204,9 @@ for e in $MODELS; do
   if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json); next model"; continue; fi
   if [ "$prc" != 0 ]; then say "$m: probe error (see $L/$N-server-$m.log); next model"; continue; fi
   say "$m: probe parsed tool_calls; running the standard set"
-  ok=1
+  ok=1 n=0
   while read -r line; do
+    n=$((n + 1))
     i=$((i + 1))
     unstray "before pass $i"   # #186: a sample wrote outside its task directory
     { sed -n '/^#/p' "$QF"; echo "$line"; } > "$L/$N-step.queue"
@@ -206,6 +226,7 @@ for e in $MODELS; do
     fi
     sleep 60   # cf-r34 pass 3 hit its gradle preflight 0 s after pass 2 ended
   done < <(grep -v '^#' "$QF" | awk -v m="$m" '$NF == m')
+  [ "$n" = 0 ] && { say "$m: no queue lines; no done marker"; continue; }
   [ "$ok" = 1 ] && : > "$L/$N-$m.done" && say "$m: done marker"
 done
 unstray "after the last pass"
