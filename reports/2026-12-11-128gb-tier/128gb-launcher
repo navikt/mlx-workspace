@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# 128gb: per model a tool-call probe, then the standard set, for the 128 GB-tier candidates (plan.md here).
+# Server: the main .venv mlx-lm (qwen3_next and mistral4 are on main); weights are local conversions.
+# NOT ARMED by the repo. Needs this PR on main and `mise run vram-set 96` (sudo, owner). Arm it:
+#   cp reports/2026-12-11-128gb-tier/128gb-launcher ~/tmp/ && nohup bash ~/tmp/128gb-launcher >/dev/null 2>&1 &
+# Logs to .bench-logs/128gb.log. Follows BENCHMARKING.md, "Waiting launchers":
+#   - waits for 5 min of free GPU:
+#     no queue lock, no benchmark, night-run, model-server or mlx_lm convert or dl-convert process, nothing on :8080, AC,
+#     iogpu.wired_limit_mb at least 98304 (96 GB, the highest any model needs), 1-min load below 6;
+#   - one instance (128gb.pid), never twice (128gb.done; per model 128gb-<model>.done);
+#   - refuses to run unless harness_sha is the baseline's (plan.md, «Baseline»);
+#   - per model, in fit order: skips it (logged) if its weights dir is incomplete (no index, a shard of the
+#     index missing or empty), if the wired limit is below its profile's
+#     gpu_wired_limit_gb, or if more than its START_BY hours have passed since the run began (next night);
+#   - a 5-min probe: one chat completion with tools, response in .bench-logs/128gb-probe-<profile>.json.
+#     No parsed tool_calls: "rejected: parser", next model. Parsed: its lines of 128gb.queue, one
+#     night-run-3 call per line, a stray src/ moved to .bench-logs/ before each (#186);
+#   - a pass with TIMEOUT, FAIL or no tool calls is quarantined and ends that model; the next model runs.
+#   - 128gb.done only when every model has its own done marker. Rearm next night to run the rest.
+# Gives up after 72 h. Stop it: kill <pid on the first log line>. After kill -9 or a reboot, run: opencode service start.
+set -u
+# check_pass LOG RESULT: 0 ok, 1 a step FAILed or SKIPped, 2 a step hit TIMEOUT (a truncated pass
+# must not pool), 3 no result file, 4 no sample made a tool call. night-run-3 exits 0 on TIMEOUT.
+check_pass() {
+  grep -qE '^[0-9:]+ +(FAIL|SKIP)' "$1" && return 1
+  grep -qE '^[0-9:]+ +TIMEOUT' "$1" && return 2
+  [ -f "$2" ] || return 3
+  # A pass where no sample made a tool call measured the harness, not the model (2026-12-09).
+  python3 -c 'import json,sys; s=json.load(open(sys.argv[1]))["samples"]; sys.exit(0 if any((x.get("tool_calls") or 0) > 0 for x in s) else 1)' "$2" || return 4
+}
+# complete DIR: 0 when DIR has an index and every shard it names is present and non-empty.
+complete() {
+  python3 -c 'import json,os,sys; d=sys.argv[1]; w=set(json.load(open(os.path.join(d,"model.safetensors.index.json")))["weight_map"].values()); sys.exit(0 if w and all(os.path.getsize(os.path.join(d,f)) > 0 for f in w) else 1)' "$1" 2>/dev/null
+}
+if [ "${1:-}" = --self-check ]; then   # fake step lines and result files, one per guard
+  t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+  echo '{"samples": [{"tool_calls": 3}]}' > "$t/ok.json"; echo '{"samples": [{"tool_calls": 0}]}' > "$t/zero.json"
+  printf '01:02:03  OK  ops\n' > "$t/ok.log"; printf '01:02:03  TIMEOUT  ops\n' > "$t/to.log"
+  printf '01:02:03  FAIL  ops\n' > "$t/fail.log"; printf '01:02:03  SKIP  ops\n' > "$t/skip.log"
+  f=0; x() { check_pass "$t/$2" "$t/$3"; r=$?; [ "$r" = "$1" ] || { echo "FAIL $2 $3: got $r, want $1"; f=1; }; }
+  x 0 ok.log ok.json; x 1 fail.log ok.json; x 1 skip.log ok.json; x 2 to.log ok.json; x 3 ok.log none.json; x 4 ok.log zero.json
+  mkdir "$t/m"; echo '{"weight_map": {"a": "s1", "b": "s2"}}' > "$t/m/model.safetensors.index.json"; echo x > "$t/m/s1"
+  c() { complete "$t/$2"; r=$?; [ "$r" = "$1" ] || { echo "FAIL complete $2: got $r, want $1"; f=1; }; }
+  c 1 m; : > "$t/m/s2"; c 1 m; echo x > "$t/m/s2"; c 0 m; c 1 none
+  [ "$f" = 0 ] && echo "self-check: PASS"; exit "$f"
+fi
+MAIN=~/mlx-workspace
+cd "$MAIN" || exit 1
+L="$MAIN/.b""ench-logs"
+N=128gb
+exec >> "$L/$N.log" 2>&1
+R=reports/2026-12-11-128gb-tier QF=reports/2026-12-11-128gb-tier/128gb.queue
+# model:START_BY, in fit order. START_BY = 10 h minus the model's expected hours (plan.md, «Night budget»).
+MODELS="qwen3-coder-next-4bit:7 mistral-small-4-4bit:5.5 qwen3-coder-next-8bit:6"
+NIGHT_WIRED_MB=98304 HARNESS=10ea5a3f1126   # no optiq rerun: its 2026-12-10 files share the harness (plan.md)
+DONE="$L/$N.done" PIDF="$L/$N.pid"
+BUSY="tasks/(ni""ght-run|be""nch-|np-""serve|dispatch-""probe|ni""ght-chain)|bin/ni""ght|mlx_lm[._]server|llama-server|ollama serve|mlx_lm convert|dl-""convert"
+GIVE_UP=$(( $(date +%s) + 259200 ))
+JDK="$HOME/.local/share/mise/installs/java/21"
+say() { echo "[$(date '+%F %T')] $N: $*"; }
+blocker() {
+  [ -d "$L/.queue.lock" ] && { echo "queue lock held by pid $(cat "$L/.queue.lock/pid" 2>/dev/null)"; return; }
+  local p; p=$(pgrep -fl "$BUSY" | grep -vE "^($$|$PPID) ")
+  [ -n "$p" ] && { echo "running: $(echo "$p" | head -1 | cut -c1-100)"; return; }
+  /usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1 && { echo "port 8080 in use"; return; }
+  pmset -g batt | head -1 | grep -q "AC Power" || { echo "not on AC"; return; }
+  [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge "$NIGHT_WIRED_MB" ] 2>/dev/null || { echo "wired limit $(/usr/sbin/sysctl -n iogpu.wired_limit_mb) MB, want >= $NIGHT_WIRED_MB (owner: mise run vram-set 96)"; return; }
+  awk '{exit !($1 < 6)}' <<<"$(/usr/sbin/sysctl -n vm.loadavg | tr -d '{}')" || echo "load $(/usr/sbin/sysctl -n vm.loadavg)"
+}
+[ -e "$DONE" ] && { say "pid $$: $DONE exists; not running twice"; exit 0; }
+op=$(cat "$PIDF" 2>/dev/null)
+[ -n "$op" ] && [ "$op" != $$ ] && kill -0 "$op" 2>/dev/null && { say "pid $$: pid $op already waits; exiting"; exit 0; }
+echo $$ > "$PIDF"
+trap 'rm -f "$PIDF"' EXIT   # a kill, a give-up or a failed check leaves no done marker
+say "pid $$: runs $QF after 5 min of free GPU"
+caffeinate -is -w $$ &
+stable=0 last=""
+while :; do
+  [ "$(date +%s)" -lt "$GIVE_UP" ] || { say "gave up: $last"; exit 1; }
+  b=$(blocker)
+  if [ -z "$b" ]; then stable=$((stable + 1)); [ "$stable" -ge 5 ] && break
+  else stable=0; [ "$b" != "$last" ] && say "waiting: $b"; fi
+  last=$b; sleep 60
+done
+[ -e "$DONE" ] && { say "$DONE appeared while waiting; not running twice"; exit 0; }
+git switch -q main && git pull -q --ff-only origin main || { say "git pull failed; not running"; exit 1; }
+[ -f "$QF" ] || { say "no $QF in the checkout (PR not merged?); not running"; exit 1; }
+for e in $MODELS; do m=${e%%:*}; [ -f "profiles/$m.toml" ] || { say "no profiles/$m.toml; not running"; exit 1; }; done
+# The comparison reuses optiq's files only on the same harness generation (plan.md, «Baseline»).
+h=$(python3 -c 'import importlib.machinery as m, importlib.util as u; l=m.SourceFileLoader("bf", ".mise/tasks/bench-frontier"); b=u.module_from_spec(u.spec_from_loader("bf", l)); l.exec_module(b); print(b.harness_sha(b.TASKS))')
+[ "$h" = "$HARNESS" ] || { say "harness_sha is ${h:-?}, the baseline's is $HARNESS: needs an optiq rerun (plan.md); not running"; exit 1; }
+export HF_HUB_OFFLINE=1
+[ -x "$JDK/bin/java" ] || { say "no JDK 21 at $JDK; not running"; exit 1; }
+compgen -G "bench/frontier/validated-*.json" >/dev/null || { say "no bench/frontier/validated-*.json; not running"; exit 1; }
+unstray() { local m s; for e in $MODELS; do m=${e%%:*}; [ -e "workspaces/$m/src" ] || continue; s="$L/$N-stray-src-$(date +%H%M%S)-$m"; mv "workspaces/$m/src" "$s" && say "$1: moved stray workspaces/$m/src to $s"; done; }
+unstray "before preflight"
+# Owner 2026-12-10 (#308): the host opencode v2 service shares opencode.db with bench sessions and could
+# continue a session's turns outside cplt. Stop it for the run (before the dry-run session too), start it
+# again at exit, and refuse to run unless `status` says exactly "stopped". Rechecked before every pass.
+svc_down() { [ "$(opencode service status 2>&1)" = stopped ]; }
+SVC=0
+trap 'mise run server-stop >/dev/null 2>&1 < /dev/null; rm -f "$PIDF" "$L/$N-step.queue"; if [ "$SVC" = 1 ]; then opencode service start >/dev/null 2>&1 && say "host opencode service started again" || say "host opencode service did not start; run: opencode service start"; fi' EXIT   # no done marker unless all passed
+if ! svc_down; then
+  SVC=1; opencode service stop >/dev/null 2>&1; sleep 2
+  svc_down || { say "host opencode service not stopped (status: $(opencode service status 2>&1 | head -1)); not running"; exit 1; }
+  say "host opencode service stopped for the run"
+fi
+export FRONTIER_COST_CAP=0 NIGHT_CAFFEINATED=1
+T0=$(date +%s)
+trap '[ -n "${NR:-}" ] && kill -TERM "$NR" 2>/dev/null; wait "${NR:-}"; exit 130' INT TERM
+say "running: checkout at $(git rev-parse --short HEAD); local only, \$0 cloud"
+# probe <profile>: 0 = tool_calls parsed, 1 = no tool_calls, 2 = server or request error
+probe() {
+  local P="$L/$N-probe-$1.json" spid rc
+  MLX_ACTIVE_PROFILE="$1" PATH="$MAIN/.venv/bin:$PATH" .mise/tasks/server > "$L/$N-server-$1.log" 2>&1 < /dev/null &
+  spid=$!
+  .venv/bin/python -I - "$P" <<'PY'
+import json, sys, time, urllib.request
+url = "http://127.0.0.1:8080/v1/"
+end = time.time() + 300
+while True:
+    try: urllib.request.urlopen(url + "models", timeout=5); break
+    except Exception:
+        if time.time() > end: print("server not up in 5 min"); sys.exit(2)
+        time.sleep(5)
+tool = {"type": "function", "function": {"name": "read_file", "description": "Read a file",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}
+body = {"messages": [{"role": "user", "content": "Read build.gradle.kts with the tool, then stop."}],
+        "tools": [tool], "max_tokens": 2048}
+req = urllib.request.Request(url + "chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+try: r = json.load(urllib.request.urlopen(req, timeout=max(30, end - time.time())))
+except Exception as e: print("request failed:", e); sys.exit(2)
+json.dump(r, open(sys.argv[1], "w"), indent=1)
+m = r["choices"][0]["message"]
+print("content:", repr((m.get("content") or "")[:1500]))
+print("reasoning:", repr((m.get("reasoning") or "")[:300]))
+print("tool_calls:", json.dumps(m.get("tool_calls")))
+sys.exit(0 if m.get("tool_calls") else 1)
+PY
+  rc=$?
+  kill "$spid" 2>/dev/null; mise run server-stop >/dev/null 2>&1 < /dev/null; sleep 10
+  return $rc
+}
+i=0
+for e in $MODELS; do
+  m=${e%%:*} by=${e#*:} W="$HOME/models/${e%%:*}"
+  [ -e "$L/$N-$m.done" ] && { say "$m: done in an earlier night; skipped"; continue; }
+  awk -v e=$(( $(date +%s) - T0 )) -v b="$by" 'BEGIN{exit !(e <= b * 3600)}' || { say "$m: past its start-by ($by h after start); next night"; continue; }
+  complete "$W" || { say "$m: $W missing or incomplete (index or shards); skipped"; continue; }
+  need=$(sed -n 's/^gpu_wired_limit_gb *= *\([0-9]*\).*/\1/p' "profiles/$m.toml")
+  [ "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb)" -ge $(( ${need:-999} * 1024 )) ] 2>/dev/null || { say "$m: wired limit below its ${need:-?} GB; skipped"; continue; }
+  # Per-model dry run: the queue lines for this model only.
+  { sed -n '/^#/p' "$QF"; grep -v '^#' "$QF" | awk -v m="$m" '$NF == m'; } > "$L/$N-step.queue"
+  .mise/tasks/ni""ght-run-3 --dry-run --part local --queue "$L/$N-step.queue" > "$L/$N-preflight-$m.log" 2>&1 \
+    || { say "$m: preflight failed, see $L/$N-preflight-$m.log; skipped"; continue; }
+  say "$m: probe"
+  probe "$m"; prc=$?
+  if [ "$prc" = 1 ]; then say "$m: rejected: parser (see $L/$N-probe-$m.json); next model"; continue; fi
+  if [ "$prc" != 0 ]; then say "$m: probe error (see $L/$N-server-$m.log); next model"; continue; fi
+  say "$m: probe parsed tool_calls; running the standard set"
+  ok=1
+  while read -r line; do
+    i=$((i + 1))
+    unstray "before pass $i"   # #186: a sample wrote outside its task directory
+    { sed -n '/^#/p' "$QF"; echo "$line"; } > "$L/$N-step.queue"
+    svc_down || { say "host opencode service came back before pass $i; stopping, no done marker"; exit 1; }
+    say "pass $i ($m)"
+    off=$(wc -c < "$L/$N.log")
+    : > "$L/$N-start-$i"   # this pass's result file is the one newer than this
+    FRONTIER_MODEL="$m" NIGHT_REPORT="$R/$m-results-$i.md" .mise/tasks/ni""ght-run-3 --part local --queue "$L/$N-step.queue" < /dev/null &
+    NR=$!; wait "$NR"; rc=$?; say "pass $i exited $rc"
+    j=$(find bench -maxdepth 1 -name "frontier-$m-base-*.json" -newer "$L/$N-start-$i" | head -1)
+    tail -c +$((off + 1)) "$L/$N.log" > "$L/$N-tail"; check_pass "$L/$N-tail" "${j:-/nonexistent}"; c=$?
+    if [ "$rc" -ne 0 ] || [ "$c" != 0 ]; then
+      # A pass that did not finish cleanly is not a result: quarantine it so it never pools (rule 6).
+      q=$(case "$c" in (1) echo fail;; (2) echo timeout;; (3) echo no-result;; (4) echo no-tool-calls;; (*) echo rc$rc;; esac)
+      [ -n "$j" ] && mv "$j" "bench/quarantine/$(basename "$j" .json)-$q.json" && say "moved $j to bench/quarantine (-$q)"
+      say "pass $i: $q (check $c, exit $rc); $m ends here, next model"; ok=0; break
+    fi
+    sleep 60   # cf-r34 pass 3 hit its gradle preflight 0 s after pass 2 ended
+  done < <(grep -v '^#' "$QF" | awk -v m="$m" '$NF == m')
+  [ "$ok" = 1 ] && : > "$L/$N-$m.done" && say "$m: done marker"
+done
+unstray "after the last pass"
+for e in $MODELS; do [ -e "$L/$N-${e%%:*}.done" ] || { say "${e%%:*} not done; no $N.done, rearm next night"; exit 1; }; done
+: > "$DONE"; say "done marker"

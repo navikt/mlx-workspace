@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# mise description="Manage overnight GPU launchers: status (default), arm <script>, logs <name>, stop <name>"
+set -euo pipefail
+
+LOGS_DIR="${NIGHT_STATUS_LOGS:-$HOME/mlx-workspace/.bench-logs}"
+ARM_DIR="${NIGHT_STATUS_ARM_DIR:-$HOME/tmp}"
+
+is_alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+
+read_pid() {
+  local f="$1"
+  [ -f "$f" ] || return 1
+  tr -dc '0-9' < "$f"
+}
+
+if [ "${1:-}" = "--self-check" ]; then
+  t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+  echo "$$" > "$t/live.pid"
+  echo "999999" > "$t/dead.pid"
+  [ "$(read_pid "$t/live.pid")" = "$$" ] || { echo "FAIL read_pid live"; exit 1; }
+  is_alive "$(read_pid "$t/live.pid")" || { echo "FAIL is_alive live"; exit 1; }
+  ! is_alive "$(read_pid "$t/dead.pid")" || { echo "FAIL is_alive dead"; exit 1; }
+  echo "self-check: PASS"
+  exit 0
+fi
+
+cmd="${1:-status}"
+
+case "$cmd" in
+  arm)
+    src="${2:-}"
+    [ -f "$src" ] || { echo "usage: mise run night-status arm <path-to-launcher>" >&2; exit 2; }
+    base=$(basename "$src")
+    /bin/bash -n "$src"
+    if grep -q -- '--self-check' "$src"; then
+      bash "$src" --self-check
+    fi
+    mkdir -p "$ARM_DIR"
+    dst="$ARM_DIR/$base"
+    cp "$src" "$dst"
+    chmod +x "$dst"
+    nohup bash "$dst" >/dev/null 2>&1 &
+    sleep 2
+    echo "Armed $dst (pid $!)"
+    log="$LOGS_DIR/${base%-launcher}.log"
+    [ -f "$log" ] && tail -n 5 "$log" | sed 's/^/  /'
+    exit 0
+    ;;
+  logs)
+    name="${2:-}"
+    [ -n "$name" ] || { echo "usage: mise run night-status logs <launcher-name>" >&2; exit 2; }
+    log="$LOGS_DIR/$name.log"
+    [ -f "$log" ] || { echo "no log at $log" >&2; exit 1; }
+    tail -n "${3:-40}" "$log"
+    exit 0
+    ;;
+  stop)
+    name="${2:-}"
+    [ -n "$name" ] || { echo "usage: mise run night-status stop <launcher-name>" >&2; exit 2; }
+    pidf="$LOGS_DIR/$name.pid"
+    pid=$(read_pid "$pidf" || true)
+    if ! is_alive "$pid"; then
+      echo "$name: not running (no live pid in $pidf)"
+      exit 0
+    fi
+    kill -TERM "$pid"
+    echo "$name: sent SIGTERM to pid $pid (launcher EXIT trap will clean up server and opencode service)"
+    exit 0
+    ;;
+  status) ;;
+  *)
+    echo "usage: mise run night-status [status | arm <script> | logs <name> [lines] | stop <name>]" >&2
+    exit 2
+    ;;
+esac
+
+echo "== Machine =="
+printf "  load:      %s\n" "$(/usr/sbin/sysctl -n vm.loadavg 2>/dev/null || echo '?')"
+printf "  wired:     %s MB\n" "$(/usr/sbin/sysctl -n iogpu.wired_limit_mb 2>/dev/null || echo '?')"
+printf "  power:     %s\n" "$(pmset -g batt 2>/dev/null | head -1 || echo '?')"
+p8080=$(/usr/sbin/lsof -tiTCP:8080 -sTCP:LISTEN 2>/dev/null | paste -sd, - || true)
+printf "  port 8080: %s\n" "${p8080:-free}"
+printf "  opencode:  %s\n" "$(opencode service status 2>&1 | head -1)"
+
+echo ""
+echo "== Launchers ($LOGS_DIR) =="
+found=0
+shopt -s nullglob
+for pidf in "$LOGS_DIR"/*.pid; do
+  found=1
+  name=$(basename "$pidf" .pid)
+  pid=$(read_pid "$pidf" || true)
+  if is_alive "$pid"; then
+    echo "  [RUNNING] $name (pid $pid)"
+    [ -f "$LOGS_DIR/$name.log" ] && tail -n 5 "$LOGS_DIR/$name.log" | sed 's/^/    /'
+  else
+    echo "  [STALE]   $name (pid ${pid:-?} not running)"
+  fi
+done
+[ "$found" = 1 ] || echo "  (none)"
+
+echo ""
+echo "== Downloads / Converts =="
+dl=$(/usr/bin/pgrep -lf 'dl-convert|mlx_lm convert' 2>/dev/null | grep -vE "^($$|$PPID) " || true)
+if [ -n "$dl" ]; then
+  printf '%s\n' "$dl" | sed 's/^/  /'
+else
+  echo "  (none)"
+fi
+
+echo ""
+echo "== Recent done markers =="
+dones=("$LOGS_DIR"/*.done)
+if [ "${#dones[@]}" -gt 0 ]; then
+  ls -lt "${dones[@]}" | head -n 8 | awk '{print "  " $6 " " $7 " " $8 " " $9}'
+else
+  echo "  (none)"
+fi

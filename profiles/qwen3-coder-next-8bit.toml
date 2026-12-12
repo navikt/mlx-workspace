@@ -1,0 +1,23 @@
+[meta]
+name               = "Qwen3-Coder-Next 8bit (local conversion), 128 GB tier"
+released           = "2026-02"
+status             = "untested"
+spec_source        = "config.json"
+notes              = "Qwen/Qwen3-Coder-Next @ a7fbcb5 (Apache 2.0, 80B qwen3_next MoE, 3B active), converted locally with mlx_lm.convert -q --q-bits 8 --q-group-size 64 (~85 GB); mlx-community builds were not used because their HF scan was not finished (provenance rule). The launcher in reports/2026-12-11-128gb-tier/ checks every shard in the index is present before use. Non-thinking only, no template args; mlx-lm infers the qwen3_coder parser. KV 24 KiB/token, 1.5 GiB at 64k: 85 + 1.5 + 4 cache leaves ~5 GB under 96 GB wired. Sampling from generation_config.json. Bench-only."
+model_vram_gb      = 85
+gpu_wired_limit_gb = 96
+machine_min_ram_gb = 128
+
+[params]
+MLX_MODEL                  = "~/models/qwen3-coder-next-8bit"
+MLX_SERVER_TYPE            = "mlx-lm"
+MLX_CACHE_SIZE             = "2"
+MLX_CACHE_BYTES            = "4294967296"
+MLX_MAX_TOKENS             = "32768"
+MLX_OPENCODE_CONTEXT       = "65536"
+MLX_OPENCODE_OUTPUT        = "16384"
+MLX_OPENCODE_CHUNK_TIMEOUT = "600000"
+MLX_TEMP                   = "1.0"   # generation_config.json
+MLX_TOP_K                  = "40"
+MLX_TOP_P                  = "0.95"
+MLX_MIN_P                  = "0.0"

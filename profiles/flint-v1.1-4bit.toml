@@ -1,7 +1,7 @@
 [meta]
 name               = "Flint 1.1 4bit"
 released           = "2026-12"
-status             = "untested"
+status             = "skipped"   # rejected 2026-12-11, reports/2026-12-10-flint/report.md
 spec_source        = "config.json"
 notes              = "RecursiveSI/flint-v1.1 @ db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469 (Apache 2.0, 39.8B MoE, 2.5B active), converted locally from the official weights with mlx_lm.convert to 4bit (4.507 bpw, 21 GB); shard sha256 in reports/2026-12-10-flint/plan.md. model_type flint needs the pr2140 venv. Tool calls are GLM-style; mlx-lm infers the glm47 parser from tool_parser_type. The template has no thinking toggle. Bench-only."
 model_vram_gb      = 22

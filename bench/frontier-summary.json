@@ -848,6 +848,215 @@
   },
   {
    "class": "create-file",
+   "model": "flint-v1.1-4bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 0,
+     "n": 10,
+     "lb": 0.0,
+     "ub": 0.141,
+     "lb_monotone": 0.049,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r1-a",
+      "cf-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      1
+     ]
+    },
+    "2": {
+     "k": 1,
+     "n": 10,
+     "lb": 0.03,
+     "ub": 0.282,
+     "lb_monotone": 0.075,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r2-a",
+      "cf-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "3": {
+     "k": 2,
+     "n": 10,
+     "lb": 0.086,
+     "ub": 0.398,
+     "lb_monotone": 0.086,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r3-a",
+      "cf-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      3
+     ]
+    },
+    "4": {
+     "k": 0,
+     "n": 10,
+     "lb": 0.0,
+     "ub": 0.141,
+     "lb_monotone": 0.0,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r4-a",
+      "cf-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 0,
+    "open": 0,
+    "first_break": 1
+   },
+   "fit": {
+    "d50": null,
+    "d_bar": null,
+    "beyond": false,
+    "a": -3.064,
+    "b": 0.45
+   },
+   "files": [
+    "frontier-flint-v1.1-4bit-base-20261211-013457.json"
+   ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "flint-v1.1-4bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.718,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 42,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 3,
+     "n": 10,
+     "lb": 0.154,
+     "ub": 0.503,
+     "lb_monotone": 0.386,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 6,
+     "n": 10,
+     "lb": 0.401,
+     "ub": 0.77,
+     "lb_monotone": 0.457,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 180,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 6,
+     "n": 10,
+     "lb": 0.401,
+     "ub": 0.77,
+     "lb_monotone": 0.401,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 299,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 1,
+    "open": 1,
+    "first_break": 2
+   },
+   "fit": {
+    "d50": 12.0,
+    "d_bar": null,
+    "beyond": false,
+    "a": 1.164,
+    "b": -0.325
+   },
+   "files": [
+    "frontier-flint-v1.1-4bit-base-20261211-061114.json"
+   ]
+  },
+  {
+   "class": "create-file",
    "model": "gemma-4-26b-a4b-qat-optiq-4bit",
    "variant": "base",
    "condition": "temp=0.6 ctx=65536 harness=855cba4e0fd0 tasks=cd8780d1d644",
@@ -2770,6 +2979,424 @@
    "files": [
     "frontier-occamy-1.0-4bit-64g-retry2-20260927-052414.json",
     "frontier-occamy-1.0-4bit-64g-retry2-20260927-203842.json"
+   ]
+  },
+  {
+   "class": "create-file",
+   "model": "qwen3-coder-next-4bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 8,
+     "n": 10,
+     "lb": 0.602,
+     "ub": 0.914,
+     "lb_monotone": 0.722,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "trusted",
+     "tasks": [
+      "cf-r1-a",
+      "cf-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 88,
+     "median_cost_usd": 0.0,
+     "d": [
+      1
+     ]
+    },
+    "2": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.718,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "cf-r2-a",
+      "cf-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 101,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "3": {
+     "k": 7,
+     "n": 10,
+     "lb": 0.497,
+     "ub": 0.846,
+     "lb_monotone": 0.497,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r3-a",
+      "cf-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 92,
+     "median_cost_usd": 0.0,
+     "d": [
+      3
+     ]
+    },
+    "4": {
+     "k": 1,
+     "n": 10,
+     "lb": 0.03,
+     "ub": 0.282,
+     "lb_monotone": 0.03,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r4-a",
+      "cf-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 1,
+    "open": 2,
+    "first_break": 3
+   },
+   "fit": {
+    "d50": 3.0,
+    "d_bar": 1.1,
+    "beyond": false,
+    "a": 2.464,
+    "b": -1.537
+   },
+   "files": [
+    "frontier-qwen3-coder-next-4bit-base-20261211-214946.json"
+   ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "qwen3-coder-next-4bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 5,
+     "n": 10,
+     "lb": 0.312,
+     "ub": 0.688,
+     "lb_monotone": 0.708,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 40,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 7,
+     "n": 10,
+     "lb": 0.497,
+     "ub": 0.846,
+     "lb_monotone": 0.808,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 95,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 90,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 86,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 0,
+    "open": 0,
+    "first_break": 1
+   },
+   "fit": {
+    "d50": null,
+    "d_bar": 13.0,
+    "beyond": true,
+    "a": -1.887,
+    "b": 1.723
+   },
+   "files": [
+    "frontier-qwen3-coder-next-4bit-base-20261211-235129.json"
+   ]
+  },
+  {
+   "class": "create-file",
+   "model": "qwen3-coder-next-8bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 8,
+     "n": 10,
+     "lb": 0.602,
+     "ub": 0.914,
+     "lb_monotone": 0.602,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "not-yet",
+     "tasks": [
+      "cf-r1-a",
+      "cf-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 84,
+     "median_cost_usd": 0.0,
+     "d": [
+      1
+     ]
+    },
+    "2": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.234,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r2-a",
+      "cf-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 88,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "3": {
+     "k": 2,
+     "n": 10,
+     "lb": 0.086,
+     "ub": 0.398,
+     "lb_monotone": 0.188,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r3-a",
+      "cf-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 130,
+     "median_cost_usd": 0.0,
+     "d": [
+      3
+     ]
+    },
+    "4": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.23,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r4-a",
+      "cf-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 331,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 0,
+    "open": 1,
+    "first_break": 2
+   },
+   "fit": {
+    "d50": 1.9,
+    "d_bar": null,
+    "beyond": false,
+    "a": 0.959,
+    "b": -1.023
+   },
+   "files": [
+    "frontier-qwen3-coder-next-8bit-base-20261212-010716.json"
+   ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "qwen3-coder-next-8bit",
+   "variant": "base",
+   "condition": "temp=1.0 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.853,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 66,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 8,
+     "n": 10,
+     "lb": 0.602,
+     "ub": 0.914,
+     "lb_monotone": 0.85,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 160,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 77,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 116,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 1,
+    "open": 1,
+    "first_break": 2
+   },
+   "fit": {
+    "d50": null,
+    "d_bar": 13.0,
+    "beyond": true,
+    "a": 0.87,
+    "b": 0.817
+   },
+   "files": [
+    "frontier-qwen3-coder-next-8bit-base-20261212-031541.json"
    ]
   },
   {

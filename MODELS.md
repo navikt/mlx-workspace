@@ -168,6 +168,7 @@ verification rules and the quarantine convention are in [`BENCHMARKING.md`](BENC
 | gemma-4-26b-a4b-it-4bit | Mar 2026 | — | **mlx-vlm** ⚠️ | MoE 26B, ~4B active, shared KV | ~14 GB | 🔲 untested, highest priority of the untested |
 | GLM-4.7-Flash-4bit | Jan 2026 | A | mlx-lm | MoE 30B, ~3-3.6B active, full MHA | ~16 GB | ❌ not viable |
 | Qwen3.5-27B-Claude-4.6-Opus-Distilled-MLX-4bit | Mar 2026 | A | mlx-lm | Dense 27B | ~14 GB | 💥 OOM |
+| Flint-v1.1-4bit (converted) | Dec 2026 | B | mlx-lm (pr2140) | MoE 39.8B, 2.5B active | 21 GB | ❌ rejected: 27/80 vs optiq 57/80 on the frontier standard set, 46 timeouts ([report](reports/2026-12-10-flint/report.md)) |
 
 ³ Gated model: accept the terms at huggingface.co/ibm-granite/granite-4.1-8b-instruct before
 downloading. The mlx-community repo is `mlx-community/granite-4.1-8b-4bit`, not
@@ -1184,3 +1185,11 @@ When evaluating a new model (`mise run model-download <key>`, `mise run model-us
 - [ ] Does it actually write files, or only print code into the chat?
 - [ ] Tool calling stability: completes tool calls without looping or malformed JSON?
 - [ ] OOM check: monitor server logs for Metal OOM errors at larger context lengths
+
+### 128 GB tier, 11–12 December 2026
+
+Frontier standard set (create-file and edit-multi-mechanical, r1–r4, 80 samples each) against optiq's 2026-12-10 files.
+`qwen3-coder-next-4bit` 57/80 and `qwen3-coder-next-8bit` 55/80, optiq 57/80: both pass the plan's rule for a provisional
+128 GB-tier opt-in, not the fleet default. Mistral Small 4 4bit was rejected at the probe: the mlx-lm server returned its
+`[TOOL_CALLS]` call as plain text. Numbers, denominators and caveats:
+[reports/2026-12-11-128gb-tier/report.md](reports/2026-12-11-128gb-tier/report.md).
