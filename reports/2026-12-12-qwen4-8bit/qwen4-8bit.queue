@@ -1,0 +1,7 @@
+# Qwen4 8bit standard set (plan.md here): cf and emm r1-r4, base, 5 runs. Same set and timeouts as ../2026-12-07-qwen4.
+# Run by qwen4-8bit-launcher after the tool-call probe parses. Wired: 80 GB.
+# No optiq lines: its 2026-12-10 frontier files share this harness (plan.md, «Baseline»).
+#
+# part kind     classes               variant runs rungs timeout-min expected-min profile
+local  base     create-file           base    5    1-4   280         160          qwen4-35b-a3b-8bit
+local  base     edit-multi-mechanical base    5    1-4   190         110          qwen4-35b-a3b-8bit
