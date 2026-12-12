@@ -1260,7 +1260,7 @@ def cmd_summary(args):
                     "create-file and edit-multi-mechanical, rungs 1-4; lb is the one-sided 90 % Wilson lower bound. "
                     "Conditions missing a class or rung have no pooled row.",
             "rows": [{**r, "rungs": {str(k): v for k, v in r["rungs"].items()}} for r in res.values()],
-            "pooled": [{"model": m, "variant": v, "mode": mode, "condition": cond, "k": k, "n": n, "lb": round(lb, 3)}
+            "pooled": [{"model": m, "variant": v, "mode": mode, "condition": cond, "k": k, "n": n, "lb": round(lb, 3) + 0.0}
                        for (m, v, mode, cond), (k, n, lb) in sorted(standard_pooled(res).items())]}
     text = json.dumps(feed, indent=1) + "\n"
     if args.check:   # #226: CI sees committed files only, so a row from an untracked file fails here
