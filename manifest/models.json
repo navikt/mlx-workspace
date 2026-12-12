@@ -45,27 +45,27 @@
         "classes": {
           "read-qa": {
             "delegate": "cloud",
-            "local": "not-yet",
+            "local": "trusted",
             "delegate_k": 0,
             "delegate_n": 0,
-            "local_k": 46,
-            "local_n": 48
+            "local_k": 36,
+            "local_n": 36
           },
           "edit-single": {
             "delegate": "trusted",
-            "local": "not-yet",
+            "local": "trusted",
             "delegate_k": 48,
             "delegate_n": 48,
-            "local_k": 9,
-            "local_n": 9
+            "local_k": 48,
+            "local_n": 48
           },
           "edit-multi-mechanical": {
             "delegate": "cloud",
-            "local": "cloud",
+            "local": "trusted",
             "delegate_k": 35,
             "delegate_n": 35,
-            "local_k": 27,
-            "local_n": 32
+            "local_k": 24,
+            "local_n": 24
           },
           "create-file": {
             "delegate": "trusted",
