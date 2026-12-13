@@ -2359,6 +2359,215 @@
    ]
   },
   {
+   "class": "create-file",
+   "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 6,
+     "n": 10,
+     "lb": 0.401,
+     "ub": 0.77,
+     "lb_monotone": 0.401,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r1-a",
+      "cf-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 213,
+     "median_cost_usd": 0.0,
+     "d": [
+      1
+     ]
+    },
+    "2": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.317,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r2-a",
+      "cf-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 301,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "3": {
+     "k": 5,
+     "n": 10,
+     "lb": 0.312,
+     "ub": 0.688,
+     "lb_monotone": 0.312,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r3-a",
+      "cf-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 258,
+     "median_cost_usd": 0.0,
+     "d": [
+      3
+     ]
+    },
+    "4": {
+     "k": 0,
+     "n": 10,
+     "lb": 0.0,
+     "ub": 0.141,
+     "lb_monotone": 0.0,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r4-a",
+      "cf-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 420,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 0,
+    "open": 0,
+    "first_break": 1
+   },
+   "fit": {
+    "d50": 1.5,
+    "d_bar": null,
+    "beyond": false,
+    "a": 0.595,
+    "b": -1.016
+   },
+   "files": [
+    "frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-20261212-224355.json"
+   ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.895,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 64,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 87,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 139,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 7,
+     "n": 10,
+     "lb": 0.497,
+     "ub": 0.846,
+     "lb_monotone": 0.497,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 147,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 2,
+    "open": 3,
+    "first_break": 4
+   },
+   "fit": {
+    "d50": 36.3,
+    "d_bar": 6.0,
+    "beyond": false,
+    "a": 4.391,
+    "b": -0.847
+   },
+   "files": [
+    "frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-20261213-021907.json"
+   ]
+  },
+  {
    "class": "edit-single",
    "model": "occamy-1.0-4bit-64g",
    "variant": "base",
@@ -8659,6 +8868,215 @@
    "files": [
     "frontier-qwen4-35b-a3b-4bit-base-20261210-025814.json"
    ]
+  },
+  {
+   "class": "create-file",
+   "model": "qwen4-35b-a3b-8bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.293,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r1-a",
+      "cf-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 116,
+     "median_cost_usd": 0.0,
+     "d": [
+      1
+     ]
+    },
+    "2": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.272,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r2-a",
+      "cf-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 101,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "3": {
+     "k": 4,
+     "n": 10,
+     "lb": 0.23,
+     "ub": 0.599,
+     "lb_monotone": 0.23,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r3-a",
+      "cf-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 111,
+     "median_cost_usd": 0.0,
+     "d": [
+      3
+     ]
+    },
+    "4": {
+     "k": 1,
+     "n": 10,
+     "lb": 0.03,
+     "ub": 0.282,
+     "lb_monotone": 0.03,
+     "bar": 0.675,
+     "p_cloud": 0.75,
+     "verdict": "cloud",
+     "tasks": [
+      "cf-r4-a",
+      "cf-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 245,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 0,
+    "open": 0,
+    "first_break": 1
+   },
+   "fit": {
+    "d50": 0.8,
+    "d_bar": null,
+    "beyond": false,
+    "a": -0.177,
+    "b": -0.503
+   },
+   "files": [
+    "frontier-qwen4-35b-a3b-8bit-base-20261212-195135.json"
+   ]
+  },
+  {
+   "class": "edit-multi-mechanical",
+   "model": "qwen4-35b-a3b-8bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.948,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 43,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 51,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 49,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.718,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 71,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 2,
+    "open": 4,
+    "first_break": null
+   },
+   "fit": {
+    "d50": 49.4,
+    "d_bar": 13.0,
+    "beyond": true,
+    "a": 7.165,
+    "b": -1.274
+   },
+   "files": [
+    "frontier-qwen4-35b-a3b-8bit-base-20261212-214927.json"
+   ]
   }
  ],
  "pooled": [
@@ -8697,6 +9115,15 @@
    "k": 0,
    "n": 80,
    "lb": 0.0
+  },
+  {
+   "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
+   "variant": "base",
+   "mode": "local",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "k": 51,
+   "n": 80,
+   "lb": 0.566
   },
   {
    "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
@@ -8769,6 +9196,15 @@
    "k": 57,
    "n": 80,
    "lb": 0.644
+  },
+  {
+   "model": "qwen4-35b-a3b-8bit",
+   "variant": "base",
+   "mode": "local",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "k": 52,
+   "n": 80,
+   "lb": 0.579
   }
  ]
 }
