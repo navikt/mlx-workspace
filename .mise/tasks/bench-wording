@@ -20,7 +20,9 @@
 set -u
 
 cd "$(dirname "$0")/../.." || exit 1
-export PATH="$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/sbin:/usr/bin:/bin:/sbin:${PATH:-}"
+# Absolute mise python3 (3.11+ for tomllib), never a shim: shims fail unattended. Fail closed.
+PY=$(mise which python3 2>/dev/null); case "$PY" in ""|*/mise/shims/*) echo "$0: no absolute mise python3 (mise which python3: '${PY:-}')" >&2; exit 1 ;; esac
+export PATH="$(dirname "$PY"):/opt/homebrew/bin:/usr/sbin:/usr/bin:/bin:/sbin:${PATH:-}"
 export BENCH_NAV_PILOT="${BENCH_NAV_PILOT:-/tmp/nav-pilot-local}"
 export PYTHONPATH=".mise/tasks:${PYTHONPATH:-}"
 LOG=".bench-logs/wording-$(date +%Y%m%d-%H%M%S).log"
