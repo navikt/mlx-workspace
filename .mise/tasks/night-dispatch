@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mise description="Night dispatcher: runs approved queues (bench/queue/approved/ on origin/main) in the night window. Usage: mise run night-dispatch [-- status | run | install | uninstall | --self-check]"
+# mise description="Night dispatcher: runs approved queues (bench/queue/approved/ on origin/main) in the night window. Usage: mise run night-dispatch [-- status | run | install | dry-fire | uninstall | --self-check]"
 #
 # launchd (launchd/no.nav.mlx-night-dispatch.plist) calls `run` every 30 min. `run` does nothing outside
 # the window (Mon-Fri 21:00-07:00, Sat-Sun all day, Europe/Oslo) except the morning notification.
@@ -244,16 +244,8 @@ dispatch() {
   trap 'rm -rf "$L/$N.lock"' EXIT
   exec >> "$L/$N.log" 2>&1
   idle_ge "$START_IDLE" || { say "user active or idle time unknown; nothing started"; return 0; }
-  git -C "$REPO" fetch -q origin main || { say "git fetch failed"; return 1; }
-  if [ ! -d "$WT" ]; then
-    git -C "$REPO" worktree add -q --detach "$WT" origin/main || { say "worktree add failed"; return 1; }
-    ln -s "$REPO/.venv" "$WT/.venv"; rm -rf "$WT/.bench-logs"; ln -s "$L" "$WT/.bench-logs"
-    mise trust -q "$WT" >/dev/null 2>&1 || say "mise trust $WT failed; mise tasks there will refuse"
-  fi
   key=$(night_key "$now") B=bench/night-results-$key ST="$L/$N-$key.status"
-  cd "$WT" || return 1
-  if git rev-parse -q --verify "refs/heads/$B" >/dev/null; then git switch -q "$B"; else git switch -q -c "$B" origin/main; fi \
-    || { say "cannot switch $WT to $B"; return 1; }
+  enter_wt "$B" || return 1
   for q in $(pending "$REPO" origin/main); do
     name=$(basename "$q" .queue)
     retry_publish "$name" && continue
@@ -285,6 +277,22 @@ dispatch() {
     case $rc in 99|98|97) break ;; esac
   done
   notify_if_new
+}
+# wt_ready: fetches origin/main, creates the worktree if missing and cds into it. Shared by run and dry-fire.
+wt_ready() {
+  git -C "$REPO" fetch -q origin main || { say "git fetch failed"; return 1; }
+  if [ ! -d "$WT" ]; then
+    git -C "$REPO" worktree add -q --detach "$WT" origin/main || { say "worktree add failed"; return 1; }
+    ln -s "$REPO/.venv" "$WT/.venv"; rm -rf "$WT/.bench-logs"; ln -s "$L" "$WT/.bench-logs"
+    mise trust -q "$WT" >/dev/null 2>&1 || say "mise trust $WT failed; mise tasks there will refuse"
+  fi
+  cd "$WT"
+}
+# enter_wt BRANCH: wt_ready, then switches the worktree to BRANCH (made from origin/main when new).
+enter_wt() {
+  wt_ready || return 1
+  if git rev-parse -q --verify "refs/heads/$1" >/dev/null; then git switch -q "$1"; else git switch -q -c "$1" origin/main; fi \
+    || { say "cannot switch $WT to $1"; return 1; }
 }
 # weights_ok FILE: each profile in the queue has a weights line and a complete pinned snapshot.
 weights_ok() {
@@ -451,13 +459,28 @@ self_check() {
     run_passes "$t/q5" oo k B >/dev/null; rc=$?
     [ "$rc" = 4 ] && [ "$n" = 2 ] && [ -e bench/results-m1-x.json ] && [ -e bench/quarantine/results-m2-x-no-tool-calls.json ] \
       && [ ! -e bench/results-m2-x.json ] ) || { echo "FAIL ops pass not accepted, or a bad one not quarantined"; f=1; }
+  # install: a selftest failing under the rendered PATH refuses, boots nothing, keeps the old plist
+  ( REPO=$RT; mkdir -p "$t/stub" "$HOME/Library/LaunchAgents"; printf '#!/bin/sh\nexit 1\n' > "$t/stub/python3"; chmod +x "$t/stub/python3"
+    tool_path() { echo "$t/stub:/usr/bin:/bin"; }; launchctl() { : > "$t/booted"; }
+    echo old > "$HOME/Library/LaunchAgents/$LABEL.plist"; install >/dev/null 2>&1 && exit 1
+    [ ! -e "$t/booted" ] && [ "$(cat "$HOME/Library/LaunchAgents/$LABEL.plist")" = old ] && [ ! -e "$HOME/.local/libexec/mlx-$N" ] \
+      && [ -z "$(ls "$HOME/Library/LaunchAgents" | grep -v "^$LABEL.plist$")" ] ) || { echo "FAIL install went live with a failing env"; f=1; }
+  # dry-fire: refuses on a held queue lock; its steps write nothing under the logs dir
+  ( L="$t/dl"; mkdir -p "$L/.queue.lock"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"queue lock held"* ]] ) || { echo "FAIL dry-fire ran with the queue lock held"; f=1; }
+  ( printf '#!/bin/sh\nexit 1\n' > "$t/pg1"; chmod +x "$t/pg1"; PGREP="$t/pg1" L="$t/dl2"; mkdir -p "$L/$N.lock"; echo $$ > "$L/$N.lock/pid"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"dispatcher lock held"* ]] ) || { echo "FAIL dry-fire ran with the dispatcher lock held"; f=1; }
+  ( printf '#!/bin/sh\nexit 0\n' > "$t/pg"; chmod +x "$t/pg"; PGREP="$t/pg" L="$t/dl3"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"is running"* ]] ) || { echo "FAIL dry-fire ran while ni""ght-run-3 runs"; f=1; }
+  ( L="$t/dfl" WT="$t/dwt"; mkdir -p "$WT/.mise/tasks"; printf '#!/bin/sh\n: > "%s"\n' "$t/pre" > "$WT/.mise/tasks/ni""ght-run-3"; chmod +x "$WT/.mise/tasks/ni""ght-run-3"
+    wt_ready() { cd "$WT"; }; pending() { echo bench/queue/approved/01-a.queue; }; git() { echo "$*" >> "$t/gitlog"; [ "$3" = show ] && cat "$q"; return 0; }
+    queue_check() { :; }; harness_guard() { :; }; weights_ok() { :; }; prep_ws() { :; }
+    dry_steps >/dev/null 2>&1; [ ! -e "$L" ] && [ -e "$t/pre" ] ) || { echo "FAIL dry-fire wrote under the logs dir, or did not reach preflight"; f=1; }
+  grep -qx 'switch -q --detach origin/main' "$t/gitlog" && ! grep -q night-results "$t/gitlog" || { echo "FAIL dry-fire did not check out origin/main detached"; f=1; }
+  ( rm -f "$t/pre"; WT="$t/dwt"; wt_ready() { cd "$WT"; return 1; }; pending() { echo x; }; git() { :; }
+    queue_check() { :; }; harness_guard() { :; }; weights_ok() { :; }; prep_ws() { :; }; dry_steps >/dev/null 2>&1; [ ! -e "$t/pre" ] ) || { echo "FAIL dry-fire went on after the worktree step failed"; f=1; }
   [ "$f" = 0 ] && echo "self-check: PASS"; return "$f"
 }
 
-install() {
-  local dst="$HOME/Library/LaunchAgents/$LABEL.plist" bin="$HOME/.local/libexec/mlx-$N"
-  mkdir -p "$(dirname "$bin")" "$L"; cp "$REPO/.mise/tasks/$N" "$bin"; chmod +x "$bin"
-  # launchd gets absolute tool directories, not mise shims: a shim refuses in an untrusted worktree.
+# tool_path: the launchd PATH, absolute tool directories, no mise shims (a shim refuses in an untrusted worktree).
+tool_path() {
   local x d path=""
   # python3 first: git can resolve to /opt/homebrew/bin, whose python3 (3.15, OpenSSL 4.1) failed TLS to Maven Central on 2026-12-13.
   for x in python3 git gh opencode mise caffeinate; do
@@ -465,10 +488,67 @@ install() {
     case "$d" in */mise/shims/*) echo "install: $x resolves to a shim ($d)" >&2; return 1 ;; esac
     d=$(dirname "$d"); case ":$path:" in *":$d:"*) ;; *) path="$path:$d" ;; esac
   done
-  path="${path#:}:/usr/bin:/bin:/usr/sbin:/sbin"
-  sed -e "s#@BIN@#$bin#g" -e "s#@HOME@#$HOME#g" -e "s#@LOGS@#$L#g" -e "s#@PATH@#$path#g" "$REPO/launchd/$LABEL.plist" > "$dst"
+  echo "${path#:}:/usr/bin:/bin:/usr/sbin:/sbin"
+}
+# verify_env PLIST: bench-frontier selftest and this script's --self-check pass under PLIST's env alone
+# (HOME and PATH read back from it, nothing from the interactive shell). Prints the tail of the failing output.
+verify_env() {
+  local o c p
+  p=$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:PATH' "$1") || { echo "FAIL: no PATH in $1"; return 1; }
+  for c in "python3 .mise/tasks/bench-frontier selftest" "/bin/bash .mise/tasks/$N --self-check"; do
+    o=$(cd "$REPO" && env -i HOME="$HOME" PATH="$p" $c 2>&1) || { echo "FAIL under the launchd env: $c"; echo "$o" | tail -15; return 1; }
+    echo "ok under the launchd env: $c"
+  done
+}
+install() {
+  local dst="$HOME/Library/LaunchAgents/$LABEL.plist" bin="$HOME/.local/libexec/mlx-$N" path new
+  path=$(tool_path) || return 1
+  mkdir -p "$(dirname "$bin")" "$(dirname "$dst")" "$L"; new=$(mktemp "$dst.XXXXXX") || return 1
+  trap "rm -f '$new' '$bin.new'" EXIT; trap 'exit 1' INT TERM
+  sed -e "s#@BIN@#$bin#g" -e "s#@HOME@#$HOME#g" -e "s#@LOGS@#$L#g" -e "s#@PATH@#$path#g" "$REPO/launchd/$LABEL.plist" > "$new" \
+    || { rm -f "$new"; return 1; }
+  # Verify before anything replaces the installed plist or binary: a broken env must not go live (2026-12-13).
+  verify_env "$new" || { rm -f "$new"; echo "install: refused; $dst and $bin left as they were" >&2; return 1; }
+  # The binary is staged and goes live after the plist. If that last mv fails, the new plist runs the old
+  # binary: only PATH differs from the previous install.
+  cp "$REPO/.mise/tasks/$N" "$bin.new" && chmod +x "$bin.new" && mv "$new" "$dst" && mv "$bin.new" "$bin" || return 1
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
-  launchctl bootstrap "gui/$(id -u)" "$dst" && echo "installed $dst (runs $bin every 30 min)"
+  launchctl bootstrap "gui/$(id -u)" "$dst" && echo "installed $dst (runs $bin every 30 min)" \
+    && echo "next: mise run $N -- dry-fire (one dispatch cycle's checks under this env, nothing started)"
+}
+# dry_fire: refuses while a bench or a dispatch may run, holds the dispatcher's lock (so run cannot start
+# meanwhile), then runs the installed binary's dry_steps under the installed plist's env.
+dry_fire() {
+  local dst="$HOME/Library/LaunchAgents/$LABEL.plist" bin="$HOME/.local/libexec/mlx-$N" path
+  [ -d "$L/.queue.lock" ] && { echo "dry-fire: refused, queue lock held ($L/.queue.lock)" >&2; return 1; }
+  "$PGREP" -f "ni""ght-run-3" >/dev/null 2>&1 && { echo "dry-fire: refused, ni""ght-run-3 is running" >&2; return 1; }
+  mkdir -p "$L"; lock "$L/$N.lock" || { echo "dry-fire: refused, dispatcher lock held ($L/$N.lock)" >&2; return 1; }
+  trap "rm -rf '$L/$N.lock'" EXIT; trap 'exit 1' INT TERM
+  [ -r "$dst" ] && [ -r "$bin" ] || { echo "dry-fire: not installed ($dst)" >&2; return 1; }
+  path=$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:PATH' "$dst") || { echo "dry-fire: no PATH in $dst" >&2; return 1; }
+  # ND_* passed through so the child sees the same repo, worktree and logs as the lock above.
+  (cd / && env -i HOME="$HOME" PATH="$path" ND_REPO="$REPO" ND_WT="$WT" ND_LOGS="$L" /bin/bash "$bin" _dry-steps)
+}
+# dry_steps: one dispatch cycle's checks for the first pending queue, on latest origin/main checked out
+# detached in $WT (no results branch). Starts no server or bench, publishes nothing, writes no .done or
+# status: the queue copy goes to a temp file. Under $L only the parent's lock and what preflight itself
+# makes (bench-netcheck's netcheck-ws) appear.
+dry_steps() {
+  local fail=0 q f x reason
+  st() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1${3:+: $3}"; fail=1; fi; }
+  for x in git python3 gh opencode mise caffeinate; do command -v "$x" >/dev/null; st "tool $x" $? "not on PATH"; done
+  # The same fetch and worktree as run, then origin/main detached; prep_ws and weights_ok below act as in run.
+  wt_ready && git switch -q --detach origin/main; x=$?; st "worktree $WT on origin/main" $x; [ "$x" = 0 ] || return 1
+  q=$(pending "$REPO" origin/main | head -1)
+  [ -n "$q" ] || { st "pending approved queue" 1 "none; nothing more to check"; return 1; }
+  st "pending approved queue $(basename "$q")" 0
+  f=$(mktemp) || return 1; trap "rm -f '$f'" EXIT; trap 'exit 1' INT TERM; git -C "$REPO" show "origin/main:$q" > "$f"
+  reason=$(queue_check "$f" "$(now_s)" "$("$SYSCTL" -n iogpu.wired_limit_mb 2>/dev/null)"); st queue_check $? "$reason"
+  reason=$(harness_guard "$f"); st "harness guard" $? "$reason"
+  reason=$(weights_ok "$f"); st weights $? "$reason"
+  prep_ws "$f"
+  reason=$(HF_HUB_OFFLINE=1 .mise/tasks/ni""ght-run-3 --dry-run --part local --queue "$f" 2>&1); st "night-run-3 preflight" $? "$(echo "$reason" | tail -15)"
+  rm -f "$f"; return "$fail"
 }
 uninstall() {
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
@@ -486,7 +566,9 @@ case "${1:-status}" in
   --self-check) self_check ;;
   run) dispatch ;;
   install) install ;;
+  dry-fire) dry_fire ;;
+  _dry-steps) dry_steps ;;
   uninstall) uninstall ;;
   status) status ;;
-  *) echo "usage: mise run night-dispatch [-- status | run | install | uninstall | --self-check]" >&2; exit 2 ;;
+  *) echo "usage: mise run night-dispatch [-- status | run | install | dry-fire | uninstall | --self-check]" >&2; exit 2 ;;
 esac; exit $?
