@@ -244,16 +244,8 @@ dispatch() {
   trap 'rm -rf "$L/$N.lock"' EXIT
   exec >> "$L/$N.log" 2>&1
   idle_ge "$START_IDLE" || { say "user active or idle time unknown; nothing started"; return 0; }
-  git -C "$REPO" fetch -q origin main || { say "git fetch failed"; return 1; }
-  if [ ! -d "$WT" ]; then
-    git -C "$REPO" worktree add -q --detach "$WT" origin/main || { say "worktree add failed"; return 1; }
-    ln -s "$REPO/.venv" "$WT/.venv"; rm -rf "$WT/.bench-logs"; ln -s "$L" "$WT/.bench-logs"
-    mise trust -q "$WT" >/dev/null 2>&1 || say "mise trust $WT failed; mise tasks there will refuse"
-  fi
   key=$(night_key "$now") B=bench/night-results-$key ST="$L/$N-$key.status"
-  cd "$WT" || return 1
-  if git rev-parse -q --verify "refs/heads/$B" >/dev/null; then git switch -q "$B"; else git switch -q -c "$B" origin/main; fi \
-    || { say "cannot switch $WT to $B"; return 1; }
+  enter_wt "$B" || return 1
   for q in $(pending "$REPO" origin/main); do
     name=$(basename "$q" .queue)
     retry_publish "$name" && continue
@@ -285,6 +277,19 @@ dispatch() {
     case $rc in 99|98|97) break ;; esac
   done
   notify_if_new
+}
+# enter_wt BRANCH: fetches origin/main, creates the worktree if missing, cds into it and switches it to
+# BRANCH (made from origin/main when new). Shared by run and dry-fire so both test the same tree.
+enter_wt() {
+  git -C "$REPO" fetch -q origin main || { say "git fetch failed"; return 1; }
+  if [ ! -d "$WT" ]; then
+    git -C "$REPO" worktree add -q --detach "$WT" origin/main || { say "worktree add failed"; return 1; }
+    ln -s "$REPO/.venv" "$WT/.venv"; rm -rf "$WT/.bench-logs"; ln -s "$L" "$WT/.bench-logs"
+    mise trust -q "$WT" >/dev/null 2>&1 || say "mise trust $WT failed; mise tasks there will refuse"
+  fi
+  cd "$WT" || return 1
+  if git rev-parse -q --verify "refs/heads/$1" >/dev/null; then git switch -q "$1"; else git switch -q -c "$1" origin/main; fi \
+    || { say "cannot switch $WT to $1"; return 1; }
 }
 # weights_ok FILE: each profile in the queue has a weights line and a complete pinned snapshot.
 weights_ok() {
@@ -460,9 +465,10 @@ self_check() {
   # dry-fire: refuses on a held queue lock; its steps write nothing under the logs dir
   ( L="$t/dl"; mkdir -p "$L/.queue.lock"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"queue lock held"* ]] ) || { echo "FAIL dry-fire ran with the queue lock held"; f=1; }
   ( L="$t/dfl" WT="$t/dwt"; mkdir -p "$WT/.mise/tasks"; printf '#!/bin/sh\nexit 0\n' > "$WT/.mise/tasks/ni""ght-run-3"; chmod +x "$WT/.mise/tasks/ni""ght-run-3"
-    pending() { echo bench/queue/approved/01-a.queue; }; git() { [ "$3" = show ] && cat "$q"; return 0; }
+    enter_wt() { : > "$t/switched"; cd "$WT"; }; pending() { echo bench/queue/approved/01-a.queue; }; git() { [ "$3" = show ] && cat "$q"; return 0; }
     queue_check() { :; }; harness_guard() { :; }; weights_ok() { :; }; prep_ws() { :; }
     dry_steps >/dev/null 2>&1; [ ! -e "$L" ] ) || { echo "FAIL dry-fire wrote under the logs dir"; f=1; }
+  [ -e "$t/switched" ] || { echo "FAIL dry-fire did not switch the worktree like run"; f=1; }
   [ "$f" = 0 ] && echo "self-check: PASS"; return "$f"
 }
 
@@ -514,11 +520,11 @@ dry_steps() {
   local fail=0 q f x reason
   st() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1${3:+: $3}"; fail=1; fi; }
   for x in git python3 gh opencode mise caffeinate; do command -v "$x" >/dev/null; st "tool $x" $? "not on PATH"; done
-  git -C "$REPO" fetch -q origin main; st "git fetch" $?
+  # The same fetch, worktree and branch switch as run (prep_ws and weights_ok below also act as in run).
+  enter_wt "bench/night-results-$(night_key "$(now_s)")"; st "worktree $WT on origin/main" $? || return 1
   q=$(pending "$REPO" origin/main | head -1)
   [ -n "$q" ] || { st "pending approved queue" 1 "none; nothing more to check"; return 1; }
   st "pending approved queue $(basename "$q")" 0
-  cd "$WT" 2>/dev/null; st "worktree $WT" $? "missing (run creates it)" || return 1
   f=$(mktemp) || return 1; git -C "$REPO" show "origin/main:$q" > "$f"
   reason=$(queue_check "$f" "$(now_s)" "$("$SYSCTL" -n iogpu.wired_limit_mb 2>/dev/null)"); st queue_check $? "$reason"
   reason=$(harness_guard "$f"); st "harness guard" $? "$reason"
