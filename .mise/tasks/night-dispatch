@@ -461,9 +461,9 @@ self_check() {
       && [ ! -e bench/results-m2-x.json ] ) || { echo "FAIL ops pass not accepted, or a bad one not quarantined"; f=1; }
   # tool_path: a broken shim first on PATH must not win over a real binary later on PATH
   ( sp="$t/tp/mise/shims"; mkdir -p "$sp" "$t/tp/real"; for x in python3 git gh opencode mise caffeinate; do printf '#!/bin/sh\nexit 1\n' > "$sp/$x"; printf '#!/bin/sh\nexit 1\n' > "$t/tp/real/$x"; done; chmod +x "$sp"/* "$t/tp/real"/*
-    unset -f mise; PATH="$sp:$t/tp/real:/usr/bin:/bin"; hash -r; d=$(tool_path 2>&1) || exit 1  # hash -r: a real mise hashed earlier (CI) would win
+    mkdir -p "$t/tp/sys"; ln -sf "$(command -v dirname)" "$t/tp/sys/dirname"; unset -f mise; PATH="$sp:$t/tp/real:$t/tp/sys"; hash -r; d=$(tool_path 2>&1) || exit 1  # no system dirs: a runner may ship its own gh (ubuntu: /usr/bin/gh)
     case "$d" in "$t/tp/real:"*) ;; *) exit 1 ;; esac; case "$d" in *"$sp"*) exit 1 ;; esac
-    rm "$t/tp/real/gh"; tool_path >/dev/null 2>&1 && exit 1; exit 0 ) || { echo "FAIL tool_path picked a shim, or failed with a real gh on PATH, or passed without one"; f=1; }
+    /bin/rm "$t/tp/real/gh"; tool_path >/dev/null 2>&1 && exit 1; exit 0 ) || { echo "FAIL tool_path picked a shim, or failed with a real gh on PATH, or passed without one"; f=1; }
   # install: a selftest failing under the rendered PATH refuses, boots nothing, keeps the old plist
   ( REPO=$RT; mkdir -p "$t/stub" "$HOME/Library/LaunchAgents"; printf '#!/bin/sh\nexit 1\n' > "$t/stub/python3"; chmod +x "$t/stub/python3"
     tool_path() { echo "$t/stub:/usr/bin:/bin"; }; launchctl() { : > "$t/booted"; }
