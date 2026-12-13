@@ -1,7 +1,6 @@
-# Nemotron 3.5 Lightning OptiQ 4bit capability classes (plan stub)
+# Nemotron 3.5 Lightning OptiQ 4bit capability classes 
 
-Prepared, not approved. Queue: `nemotron-cap.queue` in this folder. The approval PR moves both files: the queue to
-`bench/queue/approved/`, this plan to `reports/<date>-nemotron-capabilities/plan.md`, and sets `start_by`.
+Approved 2026-12-13 (#350) after the rule-2 pass recorded below. Queue: `bench/queue/approved/2026-12-13-b1-nemotron-ops.queue`.
 
 ## Condition
 
@@ -18,7 +17,7 @@ On a fail, or an inconclusive run under rule 1, nothing is queued and the owner 
 Unchanged from [the Qwen4 capability plan](../2026-12-10-qwen4-capabilities/plan.md): 12 cheap-ops
 passes, per-class k/n and verdict exactly as `mise run bench-capabilities` computes them, the same denominator
 reporting, and the same stopping rule (top up only to 12 clean passes). Debug is out of scope here, as it was there;
-it is a separate prepared queue that still needs its own plan.
+it runs as `2026-12-13-b2-nemotron-debug.queue` under the Sunday plan (`reports/2026-12-13-sunday/plan.md`).
 
 - Profile `profiles/nemotron-3.5-lightning-30b-a3b-optiq-4bit.toml`, wired 48 GB.
 - Weights `mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-OptiQ-4bit` @

@@ -1,6 +1,6 @@
 # Sunday 2026-12-13: Qwen3.6 8bit capability passes, debug ladders for Qwen3.6 8bit, Qwen4 4bit and optiq
 
-Pre-registered before the first sample. Merging the PR that adds this plan and its four queues is the approval. They
+Pre-registered before the first sample. Merging the PR that adds this plan and its four queues is the approval (#350 later added `b2`, Nemotron debug, after its rule-2 pass). They
 run on the night dispatcher after `2026-12-13-d1-qwen36-8bit.queue` (#343), in name order:
 
 | Queue (`bench/queue/approved/`) | Lines | est_hours | Basis |
@@ -11,7 +11,7 @@ run on the night dispatcher after `2026-12-13-d1-qwen36-8bit.queue` (#343), in n
 | `2026-12-13-a1-qwen4-4bit-debug.queue` | same line, `qwen4-35b-a3b-4bit` | 4 | Same basis; no earlier debug sample for this model. |
 | `2026-12-13-c1-optiq-debug.queue` | same line, `qwen3.6-35b-a3b-optiq` (the default entry) | 4 | Same basis. Its 10 earlier debug samples are rung 1 only, on an older harness. |
 
-Common to all four: harness `10ea5a3f1126`, `start_by` 2026-12-14, wired from each profile's `gpu_wired_limit_gb`
+Common to all queues: harness `10ea5a3f1126`, `start_by` 2026-12-14, wired from each profile's `gpu_wired_limit_gb`
 (48 GB, optiq 36 GB; `iogpu.wired_limit_mb` is 98304). Weights pinned to the `manifest/models.json` revision; in the
 local HF cache `refs/main` names it and the snapshot holds every shard its index names, none empty:
 `mlx-community/Qwen3.6-35B-A3B-8bit` @ `e06a74e6…` (8 shards), `mlx-community/Qwen4-35B-A3B-4bit` @ `8f55c017…`
@@ -45,7 +45,7 @@ Checked against `main` before queuing:
   (`~/.local/share/mlx-lm-pr2140/bin/mlx_lm.server`, present). The same profile ran create-file through night-run-3 on
   2026-12-10 (`.bench-logs/night3-20261210-002147/steps.jsonl`, status OK).
 
-**Same tests.** The three debug arms (Qwen3.6 8bit, Qwen4 4bit, optiq) run identical tasks, rungs and runs on the
+**Same tests.** The debug arms (Qwen3.6 8bit, Qwen4 4bit, Nemotron, optiq) run identical tasks, rungs and runs on the
 same harness, so every model has the same debug evidence.
 
 **Rule.** For each arm, the existing debug verdict rule in `bench-capabilities` `verdict()`: debug is a silent class, so the bar is
@@ -66,3 +66,6 @@ The verdict reaches capabilities only through the same separate release PR as ab
 ## Order (owner decision 2026-12-13, before any sample)
 
 Newest models first. The queues were renamed so name order is: `a1` Qwen4 4bit debug, `b*` Nemotron (prepared; approved only on a rule-2 pass), `c1` optiq debug (the default, the baseline), then `d1`–`d3` Qwen3.6-35B-A3B-8bit (frontier, capability passes, debug), which run only if the window has time left. Renaming changes no queue content, rule or threshold.
+
+
+**Debug verdicts** (owner decision 2026-12-13, #348): not decided until a cloud (Sonnet) debug pass on rungs 1–4 on harness `10ea5a3f1126` exists. No verdict is read from the older rung 1–3 cloud rate.
