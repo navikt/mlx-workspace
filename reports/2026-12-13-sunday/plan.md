@@ -7,6 +7,7 @@ run on the night dispatcher after `2026-12-13-d1-qwen36-8bit.queue` (#343), in n
 |---|---|---|---|
 | `2026-12-13-d2-qwen36-8bit-ops.queue` | 12 `ops` passes, timeout 70, expect 12 min | 3 | optiq's 12 passes took 7–9 min each (`.bench-logs/optiq-cap.log`, 2026-12-10/11); this model's cheap-ops tasks took 4.7–9.2 min a pass on 2026-10-12 (`-64g` profile) against optiq's 5.8–6.7. 12 × 12 min = 2.4 h, plus probe and margin. |
 | `2026-12-13-d3-qwen36-8bit-debug.queue` | 1 `base` step, debug, rungs 1–4, 5 runs, timeout 420, expect 150 | 4 | 40 samples. Earlier debug rung-1 samples: 1.2 min mean (`qwen3.6-35b-a3b-8bit-64g`), 0.5–1.6 min (optiq). Higher rungs took 3.6–9.9 min mean on 27B models. Cap 900 s an attempt. |
+| `2026-12-13-b2-nemotron-debug.queue` | same line, `nemotron-3.5-lightning-30b-a3b-optiq-4bit` (approved 2026-12-13 after its rule-2 pass) | 4 | Same basis; its 10 old debug samples are on an older harness and never pool with these. |
 | `2026-12-13-a1-qwen4-4bit-debug.queue` | same line, `qwen4-35b-a3b-4bit` | 4 | Same basis; no earlier debug sample for this model. |
 | `2026-12-13-c1-optiq-debug.queue` | same line, `qwen3.6-35b-a3b-optiq` (the default entry) | 4 | Same basis. Its 10 earlier debug samples are rung 1 only, on an older harness. |
 
