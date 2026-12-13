@@ -467,7 +467,7 @@ self_check() {
       && [ -z "$(ls "$HOME/Library/LaunchAgents" | grep -v "^$LABEL.plist$")" ] ) || { echo "FAIL install went live with a failing env"; f=1; }
   # dry-fire: refuses on a held queue lock; its steps write nothing under the logs dir
   ( L="$t/dl"; mkdir -p "$L/.queue.lock"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"queue lock held"* ]] ) || { echo "FAIL dry-fire ran with the queue lock held"; f=1; }
-  ( L="$t/dl2"; mkdir -p "$L/$N.lock"; echo $$ > "$L/$N.lock/pid"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"dispatcher lock held"* ]] ) || { echo "FAIL dry-fire ran with the dispatcher lock held"; f=1; }
+  ( printf '#!/bin/sh\nexit 1\n' > "$t/pg1"; chmod +x "$t/pg1"; PGREP="$t/pg1" L="$t/dl2"; mkdir -p "$L/$N.lock"; echo $$ > "$L/$N.lock/pid"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"dispatcher lock held"* ]] ) || { echo "FAIL dry-fire ran with the dispatcher lock held"; f=1; }
   ( printf '#!/bin/sh\nexit 0\n' > "$t/pg"; chmod +x "$t/pg"; PGREP="$t/pg" L="$t/dl3"; o=$(dry_fire 2>&1) && exit 1; [[ "$o" == *"is running"* ]] ) || { echo "FAIL dry-fire ran while ni""ght-run-3 runs"; f=1; }
   ( L="$t/dfl" WT="$t/dwt"; mkdir -p "$WT/.mise/tasks"; printf '#!/bin/sh\n: > "%s"\n' "$t/pre" > "$WT/.mise/tasks/ni""ght-run-3"; chmod +x "$WT/.mise/tasks/ni""ght-run-3"
     wt_ready() { cd "$WT"; }; pending() { echo bench/queue/approved/01-a.queue; }; git() { echo "$*" >> "$t/gitlog"; [ "$3" = show ] && cat "$q"; return 0; }
@@ -509,7 +509,8 @@ install() {
     || { rm -f "$new"; return 1; }
   # Verify before anything replaces the installed plist or binary: a broken env must not go live (2026-12-13).
   verify_env "$new" || { rm -f "$new"; echo "install: refused; $dst and $bin left as they were" >&2; return 1; }
-  # The binary is staged and goes live only after the plist did, so a failed step leaves the old pair.
+  # The binary is staged and goes live after the plist. If that last mv fails, the new plist runs the old
+  # binary: only PATH differs from the previous install.
   cp "$REPO/.mise/tasks/$N" "$bin.new" && chmod +x "$bin.new" && mv "$new" "$dst" && mv "$bin.new" "$bin" || return 1
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
   launchctl bootstrap "gui/$(id -u)" "$dst" && echo "installed $dst (runs $bin every 30 min)" \
