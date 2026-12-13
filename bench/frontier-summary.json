@@ -2463,6 +2463,111 @@
    ]
   },
   {
+   "class": "edit-multi-mechanical",
+   "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
+   "variant": "base",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "mode": "local",
+   "rungs": {
+    "1": {
+     "k": 9,
+     "n": 10,
+     "lb": 0.718,
+     "ub": 0.97,
+     "lb_monotone": 0.895,
+     "bar": 0.63,
+     "p_cloud": 0.7,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r1-a",
+      "fm-r1-b"
+     ],
+     "runs": 5,
+     "median_seconds": 64,
+     "median_cost_usd": 0.0,
+     "d": [
+      2
+     ]
+    },
+    "2": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.924,
+     "bar": 0.81,
+     "p_cloud": 0.9,
+     "verdict": "trusted",
+     "tasks": [
+      "fm-r2-a",
+      "fm-r2-b"
+     ],
+     "runs": 5,
+     "median_seconds": 87,
+     "median_cost_usd": 0.0,
+     "d": [
+      4
+     ]
+    },
+    "3": {
+     "k": 10,
+     "n": 10,
+     "lb": 0.859,
+     "ub": 1.0,
+     "lb_monotone": 0.859,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "not-yet",
+     "tasks": [
+      "fm-r3-a",
+      "fm-r3-b"
+     ],
+     "runs": 5,
+     "median_seconds": 139,
+     "median_cost_usd": 0.0,
+     "d": [
+      6
+     ]
+    },
+    "4": {
+     "k": 7,
+     "n": 10,
+     "lb": 0.497,
+     "ub": 0.846,
+     "lb_monotone": 0.497,
+     "bar": 0.9,
+     "p_cloud": 1.0,
+     "verdict": "cloud",
+     "tasks": [
+      "fm-r4-a",
+      "fm-r4-b"
+     ],
+     "runs": 5,
+     "median_seconds": 147,
+     "median_cost_usd": 0.0,
+     "d": [
+      12,
+      13
+     ]
+    }
+   },
+   "frontier": {
+    "trusted": 2,
+    "open": 3,
+    "first_break": 4
+   },
+   "fit": {
+    "d50": 36.3,
+    "d_bar": 6.0,
+    "beyond": false,
+    "a": 4.391,
+    "b": -0.847
+   },
+   "files": [
+    "frontier-nemotron-3.5-lightning-30b-a3b-optiq-4bit-base-20261213-021907.json"
+   ]
+  },
+  {
    "class": "edit-single",
    "model": "occamy-1.0-4bit-64g",
    "variant": "base",
