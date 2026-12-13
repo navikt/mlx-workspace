@@ -13,9 +13,10 @@ cd "$(dirname "$0")/../.." || exit 1
 # A detached process inherits almost no PATH, and the harnesses shell out to lsof,
 # sysctl, git, gh, go and the two CLIs under test. Losing one of them mid-queue reads
 # as a failed step rather than a missing tool, so the PATH is stated here.
-# mise shims first: the harnesses need Python 3.11 for tomllib, and /usr/bin/python3
+# mise python first: the harnesses need Python 3.11 for tomllib, and /usr/bin/python3
 # is older. Ordering this list wrong fails every step with a missing stdlib module.
-export PATH="$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/sbin:/usr/bin:/bin:/sbin:${PATH:-}"
+# Absolute mise tool dirs, never shims (they fail unattended); python3 must be 3.11+ for tomllib. Fails closed.
+. .mise/tasks/_unattended_path.sh python3 go || exit 1
 export BENCH_NAV_PILOT="${BENCH_NAV_PILOT:-/tmp/nav-pilot-local}"
 export PYTHONPATH=".mise/tasks:${PYTHONPATH:-}"
 LOG="${BENCH_NIGHT_LOG:-.bench-logs/night-$(date +%Y%m%d-%H%M%S).log}"
