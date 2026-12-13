@@ -459,7 +459,8 @@ install() {
   mkdir -p "$(dirname "$bin")" "$L"; cp "$REPO/.mise/tasks/$N" "$bin"; chmod +x "$bin"
   # launchd gets absolute tool directories, not mise shims: a shim refuses in an untrusted worktree.
   local x d path=""
-  for x in git gh python3 opencode mise caffeinate; do
+  # python3 first: git can resolve to /opt/homebrew/bin, whose python3 (3.15, OpenSSL 4.1) failed TLS to Maven Central on 2026-12-13.
+  for x in python3 git gh opencode mise caffeinate; do
     d=$(mise which "$x" 2>/dev/null || command -v "$x") || { echo "install: $x not found" >&2; return 1; }
     case "$d" in */mise/shims/*) echo "install: $x resolves to a shim ($d)" >&2; return 1 ;; esac
     d=$(dirname "$d"); case ":$path:" in *":$d:"*) ;; *) path="$path:$d" ;; esac
