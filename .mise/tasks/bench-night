@@ -15,9 +15,8 @@ cd "$(dirname "$0")/../.." || exit 1
 # as a failed step rather than a missing tool, so the PATH is stated here.
 # mise python first: the harnesses need Python 3.11 for tomllib, and /usr/bin/python3
 # is older. Ordering this list wrong fails every step with a missing stdlib module.
-# Absolute mise python3 (3.11+ for tomllib), never a shim: shims fail unattended. Fail closed.
-PY=$(mise which python3 2>/dev/null); case "$PY" in ""|*/mise/shims/*) echo "$0: no absolute mise python3 (mise which python3: '${PY:-}')" >&2; exit 1 ;; esac
-export PATH="$(dirname "$PY"):/opt/homebrew/bin:/usr/sbin:/usr/bin:/bin:/sbin:${PATH:-}"
+# Absolute mise tool dirs, never shims (they fail unattended); python3 must be 3.11+ for tomllib. Fails closed.
+. .mise/tasks/_unattended_path.sh python3 go || exit 1
 export BENCH_NAV_PILOT="${BENCH_NAV_PILOT:-/tmp/nav-pilot-local}"
 export PYTHONPATH=".mise/tasks:${PYTHONPATH:-}"
 LOG="${BENCH_NIGHT_LOG:-.bench-logs/night-$(date +%Y%m%d-%H%M%S).log}"

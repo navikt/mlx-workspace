@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# mise description="Self-check: the unattended bench-* scripts source _unattended_path.sh, and under a bare launchd-like env it resolves python3 and go to absolute non-shim paths"
+set -u
+cd "$(dirname "$0")/../.." || exit 1
+f=0; B="bench-night bench-language bench-refactor-night bench-wording"
+F="${UP_FILE:-.mise/tasks/_unattended_path.sh}"
+for s in $B; do
+  grep -q '^\. \.mise/tasks/_unattended_path\.sh python3 go || exit 1$' ".mise/tasks/$s" || { echo "FAIL $s does not source $F for python3 go"; f=1; }
+  grep -v '^[[:space:]]*#' ".mise/tasks/$s" | grep -q 'mise/shims' && { echo "FAIL $s mentions mise/shims"; f=1; }
+done
+# Bare env, a stale shim dir inherited first: both tools must come out absolute, outside any shims dir.
+sh="$(mktemp -d)/mise/shims"; mkdir -p "$sh"; printf '#!/bin/sh\nexit 1\n' > "$sh/python3"; cp "$sh/python3" "$sh/go"; chmod +x "$sh"/*
+o=$(env -i HOME="$HOME" PATH="$sh:/usr/bin:/bin:/usr/sbin:/sbin" /bin/bash -c ". '$F' python3 go || exit 1; command -v python3; command -v go; echo \"\$PATH\"" 2>&1) \
+  || { echo "FAIL could not resolve python3 and go: $o"; f=1; }
+p=$(echo "$o" | sed -n 1p); g=$(echo "$o" | sed -n 2p); P=$(echo "$o" | sed -n 3p)
+for x in "$p" "$g"; do case "$x" in /*/mise/shims/*|"") echo "FAIL resolved to '$x'"; f=1 ;; /*) ;; *) echo "FAIL not absolute: '$x'"; f=1 ;; esac; done
+case "$P" in *"/mise/shims"*) echo "FAIL a shims dir is still on PATH: $P"; f=1 ;; esac
+# Fail closed on a tool mise does not know.
+env -i HOME="$HOME" PATH="/usr/bin:/bin" /bin/bash -c ". '$F' no-such-tool-xyz" >/dev/null 2>&1 && { echo "FAIL missing tool did not fail closed"; f=1; }
+[ "$f" = 0 ] && echo "self-check: PASS"; exit "$f"
