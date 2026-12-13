@@ -61,7 +61,7 @@ Total for the prepared queues (#5–#6): 7 GPU hours, both conditional. With the
 
 ## Plans
 
-- #5 has a plan stub (`bench/queue/prepared/nemotron-cap.plan.md`) that reuses existing rules unchanged: rule 2 of
+- #5 has a plan stub (`reports/2026-12-13-nemotron-capabilities/plan.md` (approved in #350)) that reuses existing rules unchanged: rule 2 of
   `reports/2026-12-12-qwen4-8bit/plan.md` as the gate, and the statistic and stopping rule of
   `reports/2026-12-10-qwen4-capabilities/plan.md`.
 - #6: **needs plan before approval.** The line matches #345 (5 runs, rungs 1–4, so `BAR["min_runs"]` 5 is met).
