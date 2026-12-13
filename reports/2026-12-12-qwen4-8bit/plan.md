@@ -98,3 +98,15 @@ the next model still runs.
 
     mise run vram-set 80   # owner: needs sudo
     cp reports/2026-12-12-qwen4-8bit/qwen4-8bit-launcher ~/tmp/ && nohup bash ~/tmp/qwen4-8bit-launcher >/dev/null 2>&1 &
+
+## Result (2026-12-13)
+
+From `mise run bench-frontier -- summary`, pooled per model on harness 10ea5a3f1126, tasks cd8780d1d644 (cf + emm, r1–r4, 5 runs; LB = one-sided 90 % Wilson). Rule 2 bar: optiq LB − 0.10 = 0.544.
+
+| Model | Pooled | LB | Rule 2 | Next step |
+|---|---|---|---|---|
+| qwen3.6-35b-a3b-optiq (baseline) | 57/80 | 0.644 | baseline | none |
+| nemotron-3.5-lightning-30b-a3b-optiq-4bit | 51/80 | 0.566 | pass, cell guard holds | capability passes and debug queued (#350) |
+| qwen4-35b-a3b-8bit | 52/80 | 0.579 | pass | report only: 128 GB tier deprioritized, not better than the 4-bit (57/80) |
+
+Neither beats optiq, so no default change. Nemotron's 62/80 on harness 855cba4e0fd0 does not carry over to this harness.
