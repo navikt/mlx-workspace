@@ -9120,6 +9120,15 @@
    "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
    "variant": "base",
    "mode": "local",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "k": 51,
+   "n": 80,
+   "lb": 0.566
+  },
+  {
+   "model": "nemotron-3.5-lightning-30b-a3b-optiq-4bit",
+   "variant": "base",
+   "mode": "local",
    "condition": "temp=0.6 ctx=65536 harness=855cba4e0fd0 tasks=cd8780d1d644",
    "k": 62,
    "n": 80,
@@ -9187,6 +9196,15 @@
    "k": 57,
    "n": 80,
    "lb": 0.644
+  },
+  {
+   "model": "qwen4-35b-a3b-8bit",
+   "variant": "base",
+   "mode": "local",
+   "condition": "temp=0.6 ctx=65536 harness=10ea5a3f1126 tasks=cd8780d1d644",
+   "k": 52,
+   "n": 80,
+   "lb": 0.579
   }
  ]
 }
